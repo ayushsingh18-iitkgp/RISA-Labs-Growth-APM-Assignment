@@ -1,0 +1,11 @@
+1. First visit: embedded Postgres started and datasets loaded in 0.3 s
+   Command Center north star (actual visitors): 2,050
+2. Copilot before edit: Blended cost per verified visitor is ₹134 (₹2,74,000 ÷ 2,050 visitors). By campaign it ranges from ₹69 (Student Referrals) to ₹337 (Creator 
+3. Data editor: added ₹20,000 Paid Social spend on 2025-04-01 (writes to att_daily_marketing)
+4. Copilot after edit:  Blended cost per verified visitor is ₹143 (₹2,94,000 ÷ 2,050 visitors). By campaign it ranges from ₹69 (Student Referrals) to ₹337 (Creator 
+   Answer changed: true
+5. Unsupported question: The dataset contains reported confirmed partnership value (confirmed_value_inr), not verified bank receipts or payment records. I cannot determine act
+6. Copilot drafted a task; confirmed by clicking 'Confirm & create task'
+7. After reload: task still listed on Execution page (persisted in IndexedDB)
+   After reload, Command Center spend row: Marketing spend ₹2,94,000 ₹3,00,000 98.0%
+8. Reset to source data: done
