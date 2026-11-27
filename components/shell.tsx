@@ -7,6 +7,7 @@ import { AppProvider, useApp } from "./app-context";
 import { api } from "@/lib/client-api";
 import { onDbProgress } from "@/lib/db-browser";
 import { CopilotChat } from "./copilot";
+import { TourButton, TourPrompt, TourProvider } from "./tour/tour";
 import { date, StatusPill } from "./ui";
 
 const NAV: { group: string; items: [string, string, any][] }[] = [
@@ -37,8 +38,9 @@ function Header({ meta }: { meta: any }) {
           </div>
         </div>
         <div className="ctrl">
-          {st && <span title={`Status basis: ${st.basis}`}><StatusPill status={st.status} tone={st.tone} /></span>}
-          <div className="datebox">
+          <TourButton />
+          {st && <span data-tour="status" title={`Status basis: ${st.basis}`}><StatusPill status={st.status} tone={st.tone} /></span>}
+          <div className="datebox" data-tour="asof">
             <Gauge size={14} />
             As of
             <input type="date" aria-label="Reporting date" value={asOf ?? end ?? ""} min={start} max={end} onChange={(e) => setAsOf(e.target.value || null)} />
@@ -66,6 +68,7 @@ function Inner({ children }: { children: React.ReactNode }) {
     <div className="shell">
       <nav className="side" aria-label="Main">
         <div className="brand"><div className="logo">R</div><div><b>RISA Growth</b><span>Command Center</span></div></div>
+        <div data-tour="nav">
         {NAV.map((g) => (
           <div key={g.group}>
             <div className="grp">{g.group}</div>
@@ -74,6 +77,7 @@ function Inner({ children }: { children: React.ReactNode }) {
             ))}
           </div>
         ))}
+        </div>
         <div className="foot">
           North star: unique verified external visitors.<br />
           Database: Postgres in your browser (PGlite).<br />
@@ -89,10 +93,11 @@ function Inner({ children }: { children: React.ReactNode }) {
           <>
             <Header meta={meta} />
             {children}
+            <TourPrompt />
           </>
         )}
       </main>
-      {meta && !norm.endsWith("/analyst") && !drawer && <button className="fab" onClick={() => setDrawer(true)}><Bot size={16} />Ask RISA Analyst</button>}
+      {meta && !norm.endsWith("/analyst") && !drawer && <button className="fab" data-tour="fab" onClick={() => setDrawer(true)}><Bot size={16} />Ask RISA Analyst</button>}
       {drawer && !norm.endsWith("/analyst") && (
         <div className="drawer" role="dialog" aria-label="RISA Growth Analyst">
           <div className="spread" style={{ padding: "12px 16px", borderBottom: "1px solid var(--line)" }}>
@@ -109,7 +114,9 @@ function Inner({ children }: { children: React.ReactNode }) {
 export function Shell({ children }: { children: React.ReactNode }) {
   return (
     <AppProvider>
-      <Inner>{children}</Inner>
+      <TourProvider>
+        <Inner>{children}</Inner>
+      </TourProvider>
     </AppProvider>
   );
 }

@@ -82,7 +82,7 @@ export default function Tasks() {
           <button className="primary" onClick={() => setForm({ ...EMPTY })}><Plus size={15} />New task</button>
         </div>
       } />
-      <div className="grid g4">
+      <div className="grid g4" data-tour="tk-kpis">
         <KpiCard label="Active tasks" value={active.length} sub={`${data.tasks.length} in total`} />
         <KpiCard label="Average progress (active)" value={avgProgress === null ? "—" : `${Math.round(avgProgress)}%`} progress={avgProgress === null ? 0 : avgProgress / 100} />
         <KpiCard label="Overdue" value={overdue} tone={overdue ? "stop" : "go"} sub="deadline before today, not done" />
@@ -107,9 +107,9 @@ export default function Tasks() {
         </Card>
       )}
       {data.tasks.length === 0 ? (
-        <Card><div className="empty">No tasks yet. Create one here, from an alert on the Executive Overview, from a bet or campaign on Campaign Performance, from a company on Sponsor Intelligence, or ask the RISA Growth Analyst (it drafts, you confirm).</div></Card>
+        <Card tour="tk-board"><div className="empty">No tasks yet. Create one here, from an alert on the Executive Overview, from a bet or campaign on Campaign Performance, from a company on Sponsor Intelligence, or ask the RISA Growth Analyst (it drafts, you confirm).</div></Card>
       ) : view === "board" ? (
-        <div className="kanban">
+        <div className="kanban" data-tour="tk-board">
           {STATUSES.map((s) => {
             const col = tasks.filter((t: any) => t.status === s);
             return (
@@ -121,7 +121,7 @@ export default function Tasks() {
           })}
         </div>
       ) : (
-        <Card>
+        <Card tour="tk-board">
           <DataTable rows={tasks} rowKey={(t: any) => String(t.task_id)} initialSort="deadline" initialDir="asc" cols={[
             { key: "id", label: "#", num: true, sort: (t: any) => t.task_id, render: (t: any) => t.task_id },
             { key: "title", label: "Task", sort: (t: any) => t.title, render: (t: any) => <><div className="cell-title">{t.title}</div>{t.notes && <div className="cell-sub">{t.notes}</div>}</> },
@@ -136,7 +136,7 @@ export default function Tasks() {
           ]} />
         </Card>
       )}
-      <Card title="Decision log" sub="Every create and update, with who made it">
+      <Card tour="tk-log" title="Decision log" sub="Every create and update, with who made it">
         <DataTable rows={data.log} rowKey={(l: any) => String(l.id)} maxHeight={360} cols={[
           { key: "w", label: "When", render: (l: any) => <span className="mono">{String(l.created_at).replace("T", " ").slice(0, 19)}</span> },
           { key: "a", label: "Actor", render: (l: any) => <span className="small">{l.actor}</span> },

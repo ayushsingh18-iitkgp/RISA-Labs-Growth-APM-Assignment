@@ -5,6 +5,8 @@
 A working command center behind the 3-slide strategy. It has an executive dashboard, growth and funnel analytics, sponsor intelligence, campaign prioritisation, budget and ROI, campaign, experiment and task management, and the **RISA Growth Analyst**. The analyst answers from the live database, refuses what the data cannot support, and turns insights into confirmed tasks.
 
 **Live demo:** `https://ayushsingh18-iitkgp.github.io/RISA-Labs-Growth-APM-Assignment/` (deployed by the included GitHub Actions workflow — see §15).
+**New to the dashboard?** Open [`…/?tour=1`](https://ayushsingh18-iitkgp.github.io/RISA-Labs-Growth-APM-Assignment/?tour=1) for the guided tour, or press **Guided tour** in the header.
+
 No server, no accounts: a real Postgres database (PGlite, compiled to WebAssembly) runs inside the browser, is loaded from the unchanged datasets on first visit, and keeps your edits in IndexedDB.
 
 - **North star:** unique verified external visitors.
@@ -24,6 +26,7 @@ No server, no accounts: a real Postgres database (PGlite, compiled to WebAssembl
 | Tasks & Execution | `/tasks` | Board and table views with owner, deadline, priority, progress, dependencies (blocked flag), notes and source signal; decision log. |
 | RISA Growth Analyst | `/analyst` (and the drawer on every page) | Grounded Q&A over allowed tools, including sponsor questions; validator on every number; tasks drafted for confirmation. |
 | Data & Governance | `/data` | Data editor, assumptions (including decision thresholds), plan targets, data quality, dictionary, reset. |
+| Guided tour | header button, `?` key, or `?tour=1` link | 38-step walkthrough of every section in 8 chapters; full tour, one chapter, or the current page (see §9a). |
 | Testing report | [`TESTING.md`](TESTING.md) | Generated from a real run. |
 
 **Global controls:** a reporting date (as-of) in the header, plus filters shared by Overview, Analytics and Funnel: campaigns (multi-select), growth segment (bet), channel, and trend start date. The header also shows the festival, city, campaign period, reporting date, computed status and last update.
@@ -245,6 +248,38 @@ Why this shape: the brief asks for an *accessible link* with *persistent changes
 - Campaign decision thresholds are assumptions you can edit in Data & Governance: `campaign_expensive_mult`, `campaign_drift_max` and `campaign_brochure_min`.
 - New endpoints: `/api/status`, `/api/analytics`, `/api/funnel`, `/api/sponsors`, `/api/performance`, `/api/budget`. Tasks gained `progress`, `depends_on` and `notes`.
 
+## 9a. Guided tour (onboarding)
+
+A step-by-step walkthrough that teaches a first-time reviewer how to use the dashboard. It is built in-house (no tour library), lives in `components/tour/`, and adds no dependencies.
+
+**How to open it**
+- First visit: a "New here?" card appears once the database has loaded (shown once; dismissing it is remembered).
+- Any time: **Guided tour** in the header, or press **`?`**.
+- Shareable link: `?tour=1` starts the full tour; `?tour=page` tours the page you land on.
+
+**What it covers (38 steps, ~4 minutes, 8 chapters)**
+
+| Chapter | Pages | What the user learns |
+|---|---|---|
+| Getting started | header, sidebar | the four workspaces, computed status, reporting-date time travel, shared filters, data provenance tags |
+| Executive Overview | `/` | target and money KPI rows, pace vs expected curve, channel contribution, generated insights, campaign decisions, alerts → tasks |
+| Analytics & Funnel | `/analytics`, `/funnel` | daily trends and metric switch, sortable campaign comparison, attendee vs sponsor funnel, the sized bottleneck |
+| Sponsor Intelligence | `/sponsors` | pipeline volume kept separate from value and cash, company table with follow-ups |
+| Campaigns & Budget | `/campaigns`, `/budget` | 0–100 priority score, five-bet thresholds, next-edition plan, what-if simulator, next-₹X allocator |
+| Experiments & Execution | `/experiments`, `/manager`, `/tasks` | pre-registered experiments and z-test results, campaign manager, task health, board/table, decision log |
+| RISA Growth Analyst | `/analyst`, drawer | grounded answers, refusals with the closest proxy, the drawer on every page |
+| Data & Governance | `/data` | live-data editor and reset, assumptions register, data-quality counts |
+
+**How it works**
+- Each step names a page and a `data-tour` anchor. The tour navigates with the Next.js router, waits for the page's data to render the anchor, scrolls it into view, and spotlights it. If an anchor never appears, the step falls back to a centred card, so the tour cannot get stuck.
+- The highlighted element stays clickable, so "Try it" steps (pick a date, click a filter chip, create a task from an alert) work during the tour. If the user follows a link to another page, the tour jumps to that page's steps, or pauses with a toast if the current chapter does not cover it.
+- Keyboard: → next, ← back, Esc exit. The card is a labelled dialog and focus moves to Next on each step.
+- Progress, finished chapters and the "seen" flag are stored in `localStorage` (`gc_tour_*`), so a reload offers "Resume at step N" and finished chapters get a tick in the menu.
+- Step text explains where to look, not what a number is, because every number can change after a data edit.
+- Works on small screens (the card docks to the bottom or top of the viewport) and respects `prefers-reduced-motion`.
+
+To add a step: put `data-tour="my-anchor"` (or `tour="my-anchor"` on a `<Card>`) on the element and add an entry to `STEPS` in `components/tour/steps.ts`.
+
 ## 10. AI architecture and anti-hallucination
 
 ```
@@ -315,6 +350,14 @@ See [`TESTING.md`](TESTING.md), generated by `npm run test:report` from an actua
 - Redesign (R1–R5): sponsor figures match the workbook and respect the as-of date, global filters change the numbers, sponsor and trend questions are answered from evidence, task progress/dependencies/notes, and configurable SCALE/OPTIMIZE/STOP thresholds.
 
 The static build was also served exactly as GitHub Pages serves it and driven end to end in Chromium (results in `TESTING.md`). The run covers first-visit seeding, the Overview KPIs, a filter changing the numbers, the Sponsor Intelligence KPIs, and a data edit changing the analyst's answer. It also covers a sponsor question, a refusal, a confirmed task, persistence after reload, and reset.
+
+The guided tour has its own browser check, `scripts/e2e-tour.mjs`. It walks all 38 steps on the static build and verifies:
+- every step found its anchor and spotlighted it;
+- the card stays inside the viewport on all 11 pages;
+- all 8 chapters get ticked after finishing;
+- "Tour this page", Esc, starting a chapter from another page, and following a highlighted link all behave as described;
+- resume after reload, the `?tour=1` link and the mobile layout work;
+- there are no page errors.
 
 ## 13. Known limitations
 

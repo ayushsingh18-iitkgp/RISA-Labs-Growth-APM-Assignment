@@ -48,7 +48,7 @@ export default function FunnelAnalysis() {
   return (
     <div className="stack">
       <PageHead title="Funnel Analysis" desc="Where people (and sponsors) drop out between stages, and which stage costs the most visitors. Counts are distinct external people; status is the latest version on or before the reporting date." />
-      <div className="tabs">
+      <div className="tabs" data-tour="fn-tabs">
         <button className={tab === "att" ? "on" : ""} onClick={() => setTab("att")}>Attendee funnel</button>
         <button className={tab === "sp" ? "on" : ""} onClick={() => setTab("sp")}>Sponsor funnel</button>
       </div>
@@ -56,11 +56,11 @@ export default function FunnelAnalysis() {
         <>
           <FilterBar options={data.filters} label={data.selection.label} showFrom={false} />
           <div className="grid g21">
-            <Card title={<>{filtered ? "Selected campaigns" : "Full attendee funnel"} <Tag t="CALCULATED" /></>} sub={filtered ? "Stage conversion for the filtered campaigns" : "Volume, conversion from the previous stage and drop-off"}>
+            <Card tour="fn-main" title={<>{filtered ? "Selected campaigns" : "Full attendee funnel"} <Tag t="CALCULATED" /></>} sub={filtered ? "Stage conversion for the filtered campaigns" : "Volume, conversion from the previous stage and drop-off"}>
               {filtered ? <FunnelRows stages={selStages} highlight={bnKey ? keyMap[bnKey] : undefined} /> : <FunnelRows stages={overallStages} highlight={bnKey ? keyMap[bnKey] : undefined} />}
               <p className="hint" style={{ marginTop: 10 }}>Platform reach ({num(f.stages.find((s: any) => s.key === "reach")?.value)}) is not unique people and is not used as a denominator. Status counts: {Object.entries(f.statusCounts).map(([k, v]) => `${k} ${v}`).join(" · ")}.</p>
             </Card>
-            <Card title={<>Bottleneck <Tag t="CALCULATED" /></>} sub="Stage with the most people recoverable if every channel matched the best one">
+            <Card tour="fn-bottleneck" title={<>Bottleneck <Tag t="CALCULATED" /></>} sub="Stage with the most people recoverable if every channel matched the best one">
               {bn.bottleneck ? (
                 <div className="stack tight">
                   <Banner kind="warn"><b>{bn.bottleneck.label}</b>: {pct(bn.bottleneck.rate)} overall vs {pct(bn.bottleneck.benchmark)} for {bn.bottleneck.benchmarkCampaign}. About <b>{num(bn.bottleneck.recoverable)}</b> people recoverable.</Banner>

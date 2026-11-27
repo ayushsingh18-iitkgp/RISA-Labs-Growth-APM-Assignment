@@ -1,4 +1,5 @@
 import "./globals.css";
+import "./tour.css";
 import type { Metadata } from "next";
 import { Shell } from "@/components/shell";
 

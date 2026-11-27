@@ -63,7 +63,7 @@ export function ScenarioLab() {
       
       {err && <Banner kind="warn">{err}</Banner>}
       <div className="grid g2">
-        <Card title="What-if simulator" right={<div className="seg"><button className={kind === "base" ? "on" : ""} onClick={() => setKind("base")}>Base assumptions</button><button className={kind === "stretch" ? "on" : ""} onClick={() => setKind("stretch")}>Stretch</button></div>}>
+        <Card tour="bg-sim" title="What-if simulator" right={<div className="seg"><button className={kind === "base" ? "on" : ""} onClick={() => setKind("base")}>Base assumptions</button><button className={kind === "stretch" ? "on" : ""} onClick={() => setKind("stretch")}>Stretch</button></div>}>
           <form className="stack" onSubmit={(ev) => { ev.preventDefault(); run(); }}>
             <div className="grid g3">
               <label>Total budget (₹, scales plan)<input type="number" value={total} placeholder="plan total" onChange={(x) => setTotal(x.target.value)} /></label>
@@ -119,7 +119,7 @@ export function ScenarioLab() {
         </Card>
       </div>
 
-      <Card title={<>Where should the next ₹X go? <Tag t="MODELLED" /></>}>
+      <Card tour="bg-alloc" title={<>Where should the next ₹X go? <Tag t="MODELLED" /></>}>
         <form className="row" onSubmit={(ev) => { ev.preventDefault(); runAlloc(); }}>
           <label>Incremental budget (₹)<input type="number" value={amount} onChange={(x) => setAmount(x.target.value)} /></label>
           <label style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><input type="checkbox" checked={incl} onChange={(x) => setIncl(x.target.checked)} /> allow campaigns the diagnosis marks STOP</label>

@@ -56,7 +56,7 @@ export default function CampaignManager() {
           {!edit.campaign_id && <Banner kind="info">A new campaign has no history, so the model cannot estimate its return: it shows 0 incremental visitors until data arrives.</Banner>}
         </Card>
       )}
-      <Card title={<>Next-edition campaigns <Tag t="DECISION" /></>} sub={`${data.plan.length} campaigns · planned budget ${inr(total)} (stopped campaigns excluded)`} right={
+      <Card tour="mg-list" title={<>Next-edition campaigns <Tag t="DECISION" /></>} sub={`${data.plan.length} campaigns · planned budget ${inr(total)} (stopped campaigns excluded)`} right={
         <select value={fs} onChange={(e) => setFs(e.target.value)} aria-label="Status filter"><option value="">All statuses</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
       }>
         <DataTable rows={rows} rowKey={(p: any) => p.campaign_id} initialSort="budget" cols={[

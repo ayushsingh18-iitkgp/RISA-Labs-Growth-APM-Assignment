@@ -50,9 +50,9 @@ const TAG_TITLE: Record<string, string> = {
   SIMULATED: "Simulated value, not from the dataset",
 };
 
-export function Card({ title, sub, right, children, className = "", id }: { title?: React.ReactNode; sub?: React.ReactNode; right?: React.ReactNode; children: React.ReactNode; className?: string; id?: string }) {
+export function Card({ title, sub, right, children, className = "", id, tour }: { title?: React.ReactNode; sub?: React.ReactNode; right?: React.ReactNode; children: React.ReactNode; className?: string; id?: string; tour?: string }) {
   return (
-    <section className={`card ${className}`} id={id}>
+    <section className={`card ${className}`} id={id} data-tour={tour}>
       {(title || right) && (
         <div className="card-head">
           <div>

@@ -18,7 +18,7 @@ export function FilterBar({ options, label, showFrom = true, minDate, maxDate }:
   const active = filters.campaigns.length || filters.segment || filters.channel || filters.from;
   const toggle = (id: string) => setFilters({ ...filters, campaigns: filters.campaigns.includes(id) ? filters.campaigns.filter((x) => x !== id) : [...filters.campaigns, id] });
   return (
-    <div className="filters" role="region" aria-label="Filters">
+    <div className="filters" role="region" aria-label="Filters" data-tour="filters">
       <div style={{ flex: "1 1 420px" }}>
         <div className="xs muted" style={{ fontWeight: 550, marginBottom: 4 }}>Campaigns {filters.campaigns.length ? `(${filters.campaigns.length})` : "(all)"}</div>
         <div className="row" style={{ gap: 6 }}>

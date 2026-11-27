@@ -42,14 +42,14 @@ export default function ExecutiveOverview() {
       <FilterBar options={data.filters} label={`${data.selection.label}. Targets and budget are festival-wide; achievement, spend and efficiency follow the filters.${all ? "" : " Walk-ins (no registration) are only counted when all campaigns are selected."}`} minDate={data.dataRange.start.slice(0, 10)} maxDate={data.asOf.slice(0, 10)} />
 
       <div className="section-title">Growth target</div>
-      <div className="grid g4">
+      <div className="grid g4" data-tour="kpi-target">
         <KpiCard icon={Target} label="Overall growth target" tag="OBSERVED" value={num(c.target.value)} sub={`Unique verified external visitors · ${k.targetVersion ?? "no target"}`} />
         <KpiCard icon={Users} label={all ? "Current achievement" : "Achievement (selection)"} tag="CALCULATED" value={observable ? num(c.achievement.value) : "Not yet"} sub={observable ? `vs 7 days earlier` : "Visitors are observable once the event starts"} delta={observable ? <Delta now={c.achievement.value} prev={c.achievement.prev} /> : undefined} spark={k.cards.achievement.spark} />
         <KpiCard icon={Gauge} label={all ? "Achievement %" : "Share of festival target"} tag="CALCULATED" value={pct(c.pct.value)} progress={c.pct.value} tone={pctTone(c.pct.value)} sub={observable ? "of the visitor target" : "pre-event: projection on the right"} delta={<Delta now={c.pct.value} prev={c.pct.prev} fmt={(v) => `${v >= 0 ? "+" : "−"}${Math.abs(v * 100).toFixed(1)} pts`} />} />
         <KpiCard icon={Flag} label="Remaining gap" tag="CALCULATED" value={num(c.gap.value)} sub="visitors still needed" delta={<Delta now={c.gap.value} prev={c.gap.prev} goodWhen="down" />} />
       </div>
       <div className="section-title">Money and efficiency</div>
-      <div className="grid g4">
+      <div className="grid g4" data-tour="kpi-money">
         <KpiCard icon={Wallet} label="Total marketing budget" tag="OBSERVED" value={inr(c.budget.value)} sub={`Target version ${k.targetVersion ?? "n/a"}`} />
         <KpiCard icon={Coins} label={all ? "Budget spent" : "Spent (selection)"} tag="CALCULATED" value={inr(c.spent.value)} progress={spentShare} tone={spentShare !== null && spentShare > 1 ? "stop" : "blue"} sub={`${pct(spentShare)} of budget · net of credits`} delta={<Delta now={c.spent.value} prev={c.spent.prev} goodWhen="down" fmt={(v) => `${v >= 0 ? "+" : "−"}${inrShort(Math.abs(v))}`} />} spark={c.spent.spark} sparkColor={CHART.secondary} />
         <KpiCard icon={TrendingUp} label="Projected final result" tag={observable && data.asOf >= data.event.endsAt ? "CALCULATED" : "MODELLED"} value={num(c.projected.value)} sub={<span title={c.projected.method}>{data.asOf >= data.event.endsAt ? "Event complete: final = actual" : "Confirmed × show-up benchmark"} · next edition {num(c.projected.nextBase)} base / {num(c.projected.nextStretch)} stretch</span>} />
@@ -57,7 +57,7 @@ export default function ExecutiveOverview() {
       </div>
 
       <div className="grid g21">
-        <Card title={<>Registrations vs expected pace <Tag t="CALCULATED" /></>} sub="Cumulative people at each weekly checkpoint, using only data available on that date">
+        <Card tour="ov-pace" title={<>Registrations vs expected pace <Tag t="CALCULATED" /></>} sub="Cumulative people at each weekly checkpoint, using only data available on that date">
           <Legend items={[{ label: "Registered", color: CHART.primary }, { label: "Confirmed", color: CHART.secondary }, ...(all ? [{ label: "Expected (goal × 2025 curve)", color: CHART.muted, dash: true }] : [])]} />
           <div style={{ height: 250, marginTop: 8 }}>
             <ResponsiveContainer>
@@ -75,7 +75,7 @@ export default function ExecutiveOverview() {
           </div>
           <p className="hint">Momentum: {num(mom.last7)} registrations in the last 7 days vs {num(mom.prev7)} the week before {mom.change !== null ? `(${signed(mom.change * 100, 1)}%)` : ""}. {mom.note}</p>
         </Card>
-        <Card title={<>Contribution by channel <Tag t="CALCULATED" /></>} sub={observable ? "Unique verified visitors credited by registration source" : "Registrations by channel (visitors not observable yet)"}>
+        <Card tour="ov-channels" title={<>Contribution by channel <Tag t="CALCULATED" /></>} sub={observable ? "Unique verified visitors credited by registration source" : "Registrations by channel (visitors not observable yet)"}>
           <div style={{ height: 270 }}>
             <ResponsiveContainer>
               <BarChart data={channels} layout="vertical" margin={{ top: 0, right: 30, left: 0, bottom: 0 }} barCategoryGap={4}>
@@ -94,7 +94,7 @@ export default function ExecutiveOverview() {
       </div>
 
       <div className="grid g3">
-        <Card title="Key insights" sub="Generated from live calculations, not written by hand">
+        <Card tour="ov-insights" title="Key insights" sub="Generated from live calculations, not written by hand">
           <div>
             {bn && <div className="insight"><div className="ic stop"><AlertTriangle /></div><div><b>Biggest leak: {bn.label}</b><div className="small muted">{pct(bn.rate)} overall vs {pct(bn.benchmark)} for {bn.benchmarkCampaign}; about {num(bn.recoverable)} people recoverable.</div></div></div>}
             {top && <div className="insight"><div className="ic go"><Trophy /></div><div><b>Top priority: {top.name} ({top.score}/100)</b><div className="small muted">{top.unitLabel} {inr(top.unitCost)} vs blended {inr(perf.blendedUnitCost)}. Decision: {top.decision}.</div></div></div>}
@@ -118,7 +118,7 @@ export default function ExecutiveOverview() {
             </table>
           ) : <div className="skeleton" />}
         </Card>
-        <Card title={<>Campaign decisions <Tag t="CALCULATED" /></>} sub="Rule-based SCALE / TEST / OPTIMIZE / STOP" right={<Link href="/campaigns" className="small">Open <ArrowRight size={12} style={{ verticalAlign: -2 }} /></Link>}>
+        <Card tour="ov-decisions" title={<>Campaign decisions <Tag t="CALCULATED" /></>} sub="Rule-based SCALE / TEST / OPTIMIZE / STOP" right={<Link href="/campaigns" className="small">Open <ArrowRight size={12} style={{ verticalAlign: -2 }} /></Link>}>
           {perf ? (
             <table className="t">
               <tbody>
@@ -131,7 +131,7 @@ export default function ExecutiveOverview() {
         </Card>
       </div>
 
-      <Card title={`Alerts (${activeAlerts.length} active)`} sub="Each alert comes from a threshold in the assumptions table and can be turned into a task">
+      <Card tour="ov-alerts" title={`Alerts (${activeAlerts.length} active)`} sub="Each alert comes from a threshold in the assumptions table and can be turned into a task">
         {!ov ? <div className="skeleton" /> : activeAlerts.length === 0 ? <Banner kind="ok">No critical, high or medium alerts for this reporting date.</Banner> : (
           <div className="grid g2">
             {activeAlerts.map((a: any) => (

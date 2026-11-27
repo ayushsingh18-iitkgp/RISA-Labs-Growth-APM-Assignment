@@ -36,7 +36,7 @@ export default function SponsorIntelligence() {
       </Banner>
 
       <div className="section-title">Pipeline volume</div>
-      <div className="grid g4">
+      <div className="grid g4" data-tour="sp-kpis">
         <KpiCard icon={Building2} label="Companies identified" tag="CALCULATED" value={num(c.identified)} sub={`${num(c.contacts)} contacts · ${num(c.contacted)} contacted`} />
         <KpiCard icon={MessageSquareHeart} label="Interested companies" tag="CALCULATED" value={num(c.interested)} sub={`${pct(c.identified ? c.interested / c.identified : null)} of identified · ${num(c.responded)} responded`} />
         <KpiCard icon={CalendarCheck} label="Meetings scheduled" tag="CALCULATED" value={num(c.meetingsScheduled)} sub={`${num(c.meetingsHeld)} held`} />
@@ -112,7 +112,7 @@ export default function SponsorIntelligence() {
         </Card>
       </div>
 
-      <Card title={<>Company intelligence <Tag t="DERIVED" /></>} sub={`${num(rows.length)} of ${num(data.companies.length)} companies`} right={
+      <Card tour="sp-table" title={<>Company intelligence <Tag t="DERIVED" /></>} sub={`${num(rows.length)} of ${num(data.companies.length)} companies`} right={
         <div className="row" style={{ gap: 8 }}>
           <input placeholder="Search company, owner, industry" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 230 }} aria-label="Search companies" />
           <select value={fs} onChange={(e) => setFs(e.target.value)} aria-label="Status"><option value="">All statuses</option>{STATUS_ORDER.map((s) => <option key={s}>{s}</option>)}</select>

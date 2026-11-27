@@ -50,8 +50,8 @@ export default function Experiments() {
           </form>
         </Card>
       )}
-      {data.experiments.map((e: any) => (
-        <Card key={e.experiment_id} title={<>{e.experiment_id} · {e.name} <span className="badge b-na">{e.status}</span></>} right={<button onClick={() => setForm(Object.fromEntries(Object.entries(e).filter(([k]) => !["evaluation", "results"].includes(k)).map(([k, v]) => [k, v ?? ""])))}>Edit</button>}>
+      {data.experiments.map((e: any, i: number) => (
+        <Card key={e.experiment_id} tour={i === 0 ? "ex-card" : undefined} title={<>{e.experiment_id} · {e.name} <span className="badge b-na">{e.status}</span></>} right={<button onClick={() => setForm(Object.fromEntries(Object.entries(e).filter(([k]) => !["evaluation", "results"].includes(k)).map(([k, v]) => [k, v ?? ""])))}>Edit</button>}>
           <div className="grid g2">
             <div className="tbl-wrap"><table className="t">
               <tbody>
@@ -83,7 +83,7 @@ export default function Experiments() {
           </div>
         </Card>
       ))}
-      <Card title="Record an experiment result">
+      <Card tour="ex-result" title="Record an experiment result">
         <form className="inline" onSubmit={(e) => { e.preventDefault(); addRes(); }}>
           <label>Experiment<select value={res.experiment_id} onChange={(e) => setRes({ ...res, experiment_id: e.target.value })}>{data.experiments.map((x: any) => <option key={x.experiment_id}>{x.experiment_id}</option>)}</select></label>
           <label>Arm<select value={res.arm} onChange={(e) => setRes({ ...res, arm: e.target.value })}>{["treatment", "control", "on_week", "off_week"].map((a) => <option key={a}>{a}</option>)}</select></label>

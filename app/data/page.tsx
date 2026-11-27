@@ -24,7 +24,7 @@ function Editor() {
   };
   const eff = (v: string) => v || (asOf ? `${asOf}T12:00:00` : "2025-04-20T12:00:00");
   return (
-    <Card title="Data editor (live-data test)" right={<button onClick={() => { if (confirm("Restore the original source data and seed decisions? Tasks and edits will be removed.")) go({ action: "reset", confirm: "RESET" }, "Database reset to source data"); }}>Reset to source data</button>}>
+    <Card tour="dt-editor" title="Data editor (live-data test)" right={<button onClick={() => { if (confirm("Restore the original source data and seed decisions? Tasks and edits will be removed.")) go({ action: "reset", confirm: "RESET" }, "Database reset to source data"); }}>Reset to source data</button>}>
       <p className="hint" style={{ marginBottom: 10 }}>Edits write to the source tables using the data's own versioning (new status versions, new target versions). Every page and the copilot recompute from these tables. All edits land in the decision log.</p>
       <div className="grid g2">
         <div className="card">
@@ -107,7 +107,7 @@ export default function DataPage() {
       <PageHead title="Data & Governance" desc="Edit source rows and assumptions, check data quality, and read the metric dictionary. Every edit is logged and every page recomputes from the changed tables." />
       <Editor />
       <div className="grid g2">
-        <Card title={<>Assumptions (editable) <Tag t="ASSUMED" /></>}>
+        <Card tour="dt-assumptions" title={<>Assumptions (editable) <Tag t="ASSUMED" /></>}>
           <div className="tbl-wrap"><table className="t">
             <thead><tr><th>Assumption</th><th className="n">Value</th><th>Tag · source</th></tr></thead>
             <tbody>
@@ -143,7 +143,7 @@ export default function DataPage() {
         </div>
       </div>
 
-      <Card title="Source tables: row counts, duplicate IDs, missing values, date coverage" right={<span className="small muted">DB: {data.dbKind} · last change {String(q.latestRefresh ?? "").replace("T", " ")}</span>}>
+      <Card tour="dt-quality" title="Source tables: row counts, duplicate IDs, missing values, date coverage" right={<span className="small muted">DB: {data.dbKind} · last change {String(q.latestRefresh ?? "").replace("T", " ")}</span>}>
         <div className="scroll">
           <div className="tbl-wrap"><table className="t">
             <thead><tr><th>Table</th><th>Stable ID</th><th className="n">Rows</th><th className="n">Unique IDs</th><th className="n">Duplicate rows</th><th>Date coverage</th><th>Missing values</th></tr></thead>

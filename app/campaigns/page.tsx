@@ -42,7 +42,7 @@ export default function CampaignPerformance() {
       } />
 
       <div className="grid g21">
-        <Card title={<>Priority ranking <Tag t="CALCULATED" /></>} sub={`Blended ${data.observable ? "cost per verified visitor" : "cost per registrant"}: ${inr(data.blendedUnitCost)}`}>
+        <Card tour="cp-ranking" title={<>Priority ranking <Tag t="CALCULATED" /></>} sub={`Blended ${data.observable ? "cost per verified visitor" : "cost per registrant"}: ${inr(data.blendedUnitCost)}`}>
           <DataTable
             rows={rows}
             rowKey={(r: any) => r.campaignId}
@@ -94,7 +94,7 @@ export default function CampaignPerformance() {
         </div>
       </Card>
 
-      <Card title={<>Growth bets: SCALE / OPTIMIZE / STOP control panel <Tag t="CALCULATED" /></>} sub="Status is computed from the threshold table, never set by hand. Edit a threshold and every page recomputes.">
+      <Card tour="cp-bets" title={<>Growth bets: SCALE / OPTIMIZE / STOP control panel <Tag t="CALCULATED" /></>} sub="Status is computed from the threshold table, never set by hand. Edit a threshold and every page recomputes.">
         <div className="grid g3">
           {data.bets.map((b: any) => {
             const t = data.thresholds.find((x: any) => x.bet_id === b.betId);

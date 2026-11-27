@@ -32,7 +32,7 @@ export default function GrowthAnalytics() {
         <KpiCard icon={CalendarRange} label="Registrations, last 7 days" tag="CALCULATED" value={num(m.last7)} sub={`vs ${num(m.prev7)} the 7 days before`} delta={<Delta now={m.last7} prev={m.prev7} asPct />} />
       </div>
 
-      <Card title={<>{metricLabel} <Tag t="CALCULATED" /></>} sub={`${short(daily[0]?.date ?? data.dataRange.start.slice(0, 10))} → ${short(daily[daily.length - 1]?.date ?? data.asOf.slice(0, 10))}`} right={
+      <Card tour="an-trend" title={<>{metricLabel} <Tag t="CALCULATED" /></>} sub={`${short(daily[0]?.date ?? data.dataRange.start.slice(0, 10))} → ${short(daily[daily.length - 1]?.date ?? data.asOf.slice(0, 10))}`} right={
         <div className="seg" role="tablist">
           {(["registrations", "spend", "admissions"] as const).map((x) => <button key={x} className={metric === x ? "on" : ""} onClick={() => setMetric(x)}>{x === "registrations" ? "Registrations" : x === "spend" ? "Spend" : "Admissions"}</button>)}
         </div>
@@ -80,7 +80,7 @@ export default function GrowthAnalytics() {
         </Card>
       </div>
 
-      <Card title={<>Campaign comparison <Tag t="CALCULATED" /></>} sub="Click a column to sort. Reach and impressions are platform events, not unique people.">
+      <Card tour="an-compare" title={<>Campaign comparison <Tag t="CALCULATED" /></>} sub="Click a column to sort. Reach and impressions are platform events, not unique people.">
         <DataTable
           rows={camps}
           rowKey={(c: any) => c.campaignId}

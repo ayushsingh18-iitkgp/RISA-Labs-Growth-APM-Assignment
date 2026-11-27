@@ -52,12 +52,12 @@ export default function AnalystPage() {
     <div className="stack">
     <PageHead title="RISA Growth Analyst" desc="Ask about targets, funnel, campaigns, sponsors, budget and experiments. Answers come only from allowed analytical tools over the live tables; every number is checked against tool evidence, and the analyst says plainly when the data cannot answer." />
     <div className="grid g21" style={{ alignItems: "start" }}>
-      <div className="card" style={{ padding: 0, height: "calc(100vh - 210px)", minHeight: 520, display: "flex", flexDirection: "column" }}>
+      <div className="card" data-tour="ai-chat" style={{ padding: 0, height: "calc(100vh - 210px)", minHeight: 520, display: "flex", flexDirection: "column" }}>
         <div style={{ flex: 1, minHeight: 0 }}><CopilotChat /></div>
       </div>
       <div className="stack">
         <GeminiSettings />
-        <Card title="How it stays grounded">
+        <Card tour="ai-grounded" title="How it stays grounded">
           <ol className="small" style={{ paddingLeft: 18, margin: 0 }}>
             <li>Intent detection + policy check (cash, causality, demographics, unique reach are refused unless the data supports them).</li>
             <li>Only allowed analytical tools run (target status, funnel, campaigns, priority, trend, bets, pacing, bottleneck, scenario, allocation, sponsor pipeline, sponsor companies, sponsor industries, experiments, alerts, tasks).</li>

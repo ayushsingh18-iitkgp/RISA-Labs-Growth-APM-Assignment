@@ -60,7 +60,7 @@ export default function BudgetRoi() {
         </Card>
       </div>
 
-      <Card title={<>Next-edition budget plan: {inr(n.total)} across five bets <Tag t="MODELLED" /></>} sub={`Base forecast ${num(n.baseVisitors)} visitors · stretch ${num(n.stretchVisitors)} · planned cost per visitor ${inr(n.costPerVisitorBase)} (base)`} right={
+      <Card tour="bg-plan" title={<>Next-edition budget plan: {inr(n.total)} across five bets <Tag t="MODELLED" /></>} sub={`Base forecast ${num(n.baseVisitors)} visitors · stretch ${num(n.stretchVisitors)} · planned cost per visitor ${inr(n.costPerVisitorBase)} (base)`} right={
         <div className="seg"><button className={kind === "base" ? "on" : ""} onClick={() => setKind("base")}>Base</button><button className={kind === "stretch" ? "on" : ""} onClick={() => setKind("stretch")}>Stretch</button></div>
       }>
         <DataTable rows={alloc} rowKey={(r: any) => r.betId} cols={[
