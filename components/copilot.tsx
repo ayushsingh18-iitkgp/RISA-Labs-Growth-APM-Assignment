@@ -4,19 +4,23 @@ import { send, useApp } from "./app-context";
 import { Tag } from "./ui";
 
 const SUGGESTIONS = [
-  "How are we doing against target?",
-  "Why are visitors below target?",
+  "Are we on track?",
+  "Which companies are interested in sponsoring?",
+  "Which industries show the highest sponsorship interest?",
+  "What is our sponsorship pipeline value?",
+  "Which campaign has the best conversion?",
+  "Why are registrations declining?",
+  "Which campaign should get more budget?",
+  "What should we prioritise this week?",
+  "Which sponsors need follow-up?",
   "Which campaign is best?",
   "Why?",
   "What if I cut its budget by 20%?",
   "Should I do it?",
-  "What happens if I move ₹20k from paid to referrals?",
   "Where should the next ₹50k go?",
-  "Which bets should we scale?",
-  "Are we on pace with sign-ups?",
-  "Create a task to contact five colleges by Friday",
-  "What was the actual incremental attendance caused by Paid Social?",
+  "Create a task to follow up with Cedar Pantry",
   "What was actual cash collected from sponsors?",
+  "What was the actual incremental attendance caused by Paid Social?",
 ];
 
 function Answer({ a, onConfirm }: { a: any; onConfirm: (p: any) => Promise<void> }) {
@@ -72,9 +76,10 @@ export function CopilotChat({ compact = false }: { compact?: boolean }) {
   const { chat, setChat, convState, setConvState, asOf, bump, toast } = useApp();
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
-  const end = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    end.current?.scrollIntoView({ behavior: "smooth" });
+    const el = box.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }, [chat.length, busy]);
   const ask = async (question: string) => {
     if (!question.trim() || busy) return;
@@ -99,23 +104,22 @@ export function CopilotChat({ compact = false }: { compact?: boolean }) {
   };
   return (
     <div className="chat">
-      <div className="msgs">
+      <div className="msgs" ref={box}>
         {chat.length === 0 && (
           <div className="muted small">
-            Ask about performance, diagnosis, scenarios or actions. Every number comes from the live tables through allowed analytical tools; answers say when the data cannot support a claim.
+            Ask about growth, funnel, campaigns, sponsors, budget or next actions. Every number comes from the live tables through allowed analytical tools, and answers say when the data cannot support a claim.
           </div>
         )}
         {chat.map((m, i) => (m.role === "user" ? <div key={i} className="msg user">{m.text}</div> : m.answer ? <Answer key={i} a={m.answer} onConfirm={confirm} /> : <div key={i} className="msg bot">{m.text}</div>))}
         {busy && <div className="msg bot muted">Querying tools…</div>}
-        <div ref={end} />
-      </div>
+              </div>
       <div className="sugg">
-        {SUGGESTIONS.slice(0, compact ? 7 : SUGGESTIONS.length).map((s) => (
+        {SUGGESTIONS.slice(0, compact ? 8 : SUGGESTIONS.length).map((s) => (
           <button key={s} onClick={() => ask(s)} disabled={busy}>{s}</button>
         ))}
       </div>
       <form className="composer" onSubmit={(e) => { e.preventDefault(); ask(q); }}>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask the Growth Copilot…" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask the RISA Growth Analyst…" />
         <button className="primary" disabled={busy}>Ask</button>
         <button type="button" className="ghost" onClick={() => { setChat(() => []); setConvState({}); }}>Clear</button>
       </form>

@@ -8,7 +8,26 @@ interface ChatMsg {
   answer?: any;
 }
 
+export interface Filters {
+  campaigns: string[];
+  segment: string;
+  channel: string;
+  from: string;
+}
+export const NO_FILTERS: Filters = { campaigns: [], segment: "", channel: "", from: "" };
+export function filterQuery(f: Filters) {
+  const q = new URLSearchParams();
+  if (f.campaigns.length) q.set("campaigns", f.campaigns.join(","));
+  if (f.segment) q.set("segment", f.segment);
+  if (f.channel) q.set("channel", f.channel);
+  if (f.from) q.set("from", f.from);
+  const s = q.toString();
+  return s ? `?${s}` : "";
+}
+
 interface AppState {
+  filters: Filters;
+  setFilters: (f: Filters) => void;
   asOf: string | null; // YYYY-MM-DD or null = latest
   setAsOf: (v: string | null) => void;
   version: number;
@@ -31,6 +50,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [chat, setChatState] = useState<ChatMsg[]>([]);
   const [convState, setConvState] = useState<any>({});
   const [drawer, setDrawer] = useState(false);
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   useEffect(() => {
     try {
       const v = localStorage.getItem("gc_asof");
@@ -49,8 +69,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setTimeout(() => setMsg(null), 2600);
   }, []);
   const value = useMemo(
-    () => ({ asOf, setAsOf, version, bump: () => setVersion((v) => v + 1), toast, chat, setChat: (f: (c: ChatMsg[]) => ChatMsg[]) => setChatState(f), convState, setConvState, drawer, setDrawer }),
-    [asOf, setAsOf, version, toast, chat, convState, drawer]
+    () => ({ filters, setFilters, asOf, setAsOf, version, bump: () => setVersion((v) => v + 1), toast, chat, setChat: (f: (c: ChatMsg[]) => ChatMsg[]) => setChatState(f), convState, setConvState, drawer, setDrawer }),
+    [filters, asOf, setAsOf, version, toast, chat, convState, drawer]
   );
   return (
     <Ctx.Provider value={value}>

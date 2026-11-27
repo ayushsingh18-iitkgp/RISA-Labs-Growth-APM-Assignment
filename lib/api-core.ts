@@ -14,6 +14,10 @@ import { budgetAllocation, recommendAllocation, scenario } from "./engine/model"
 import { alerts, dataQuality, evaluateExperiment, targetStatus } from "./engine/insights";
 import { DATA_AVAILABILITY, DICTIONARY } from "./engine/dictionary";
 import { handleCopilot } from "./copilot";
+import { campaignBreakdown, kpis, metricsAt, overallStatus, parseSelection, trends } from "./engine/views";
+import { sponsorIntel } from "./engine/sponsor";
+import { budgetView, campaignPerformance } from "./engine/performance";
+import { forecasts } from "./engine/model";
 
 export interface ApiEnv {
   db: DB;
@@ -55,7 +59,7 @@ const txt = (v: any) => (v === "" || v === undefined ? null : v);
 const CAMPAIGN_FIELDS = ["name", "channel", "bet_id", "owner", "status", "start_date", "end_date", "budget_inr", "target_registrations", "kpi", "kpi_threshold", "experiment_id", "notes"];
 const CAMPAIGN_STATUSES = ["planned", "active", "paused", "stopped", "completed"];
 const EXP_FIELDS = ["name", "bet_id", "campaign_id", "hypothesis", "audience", "control", "treatment", "budget_inr", "start_date", "end_date", "primary_kpi", "success_threshold", "stop_threshold", "status", "result", "decision"];
-const TASK_FIELDS = ["title", "owner", "deadline", "priority", "campaign_id", "bet_id", "reason", "source", "source_signal", "status"];
+const TASK_FIELDS = ["title", "owner", "deadline", "priority", "campaign_id", "bet_id", "reason", "source", "source_signal", "status", "progress", "depends_on", "notes"];
 const REG_STATUSES = ["interested", "confirmed", "cancelled", "waitlisted"];
 const isTs = (v: unknown) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2})?)?$/.test(v);
 const toTs = (v: string) => (v.length === 10 ? v + "T12:00:00" : v.length === 16 ? v + ":00" : v);
@@ -67,6 +71,15 @@ async function update(db: DB, table: string, keyCol: string, key: unknown, field
   vals.push(nowIso()); sets.push(`updated_at = $${vals.length}`);
   vals.push(key);
   await db.query(`UPDATE ${table} SET ${sets.join(", ")} WHERE ${keyCol} = $${vals.length}`, vals);
+}
+
+function filterOptions(c: Ctx) {
+  const ids = new Set(campaignMetrics(c.s).filter((m) => m.hasHistory).map((m) => m.campaignId));
+  return {
+    campaigns: c.s.campaigns.filter((x) => ids.has(x.campaign_id)).map((x) => ({ id: x.campaign_id, name: x.campaign_name, channel: x.channel })),
+    segments: c.s.bets.map((b) => ({ id: b.bet_id, name: b.name })),
+    channels: [...new Set(c.s.campaigns.filter((x) => ids.has(x.campaign_id)).map((x) => String(x.channel)))],
+  };
 }
 
 export async function callApi(env: ApiEnv, method: string, pathWithQuery: string, body?: any): Promise<any> {
@@ -82,11 +95,57 @@ export async function callApi(env: ApiEnv, method: string, pathWithQuery: string
   switch (key) {
     case "GET /api/meta": {
       const [ev] = await db.query<any>("SELECT * FROM att_event");
-      return { event: ev, llm: env.geminiKey ? env.geminiModel || "gemini-3.8-flash" : null, dbKind: db.kind };
+      const [lu] = await db.query<any>("SELECT max(created_at) AS t FROM decision_log WHERE actor <> 'system'");
+      const [sd] = await db.query<any>("SELECT max(created_at) AS t FROM decision_log WHERE actor = 'system'");
+      return { event: ev, city: "Bengaluru", llm: env.geminiKey ? env.geminiModel || "gemini-3.8-flash" : null, dbKind: db.kind, lastUpdate: lu?.t ?? sd?.t ?? null, lastUpdateKind: lu?.t ? "Last edit" : "Data loaded" };
     }
     case "GET /api/overview": {
       const c = await ctxFor(db, asOf);
       return { asOf: c.s.asOf, dataRange: { start: c.s.dataStart, end: c.s.dataEnd }, event: c.s.event, target: targetStatus(c.s, c.plan), funnel: funnel(c.s), totals: totals(c.s), bottleneck: bottleneck(c.s), pacing: pacing(c.s), alerts: alerts(c.s, c.plan) };
+    }
+    case "GET /api/status": {
+      const c = await ctxFor(db, asOf);
+      const t = targetStatus(c.s, c.plan);
+      const pc = pacing(c.s);
+      const eventDone = c.s.asOf >= c.s.event.endsAt;
+      const pctT = t.northStar.pctOfTarget;
+      return { asOf: c.s.asOf, campaignStart: c.s.dataStart, eventStart: c.s.event.startsAt, eventEnd: c.s.event.endsAt, phase: t.phase, ...overallStatus(eventDone ? pctT : pctT, pc.latest?.index ?? null, eventDone), basis: eventDone ? "% of visitor target achieved" : "sign-up pacing index vs expected curve" };
+    }
+    case "GET /api/analytics": {
+      const c = await ctxFor(db, asOf);
+      const sel = parseSelection(c.s, q);
+      const f = forecasts(c.plan);
+      const k = kpis(c.s, sel, { base: f.base.visitors, stretch: f.stretch.visitors });
+      const pc = pacing(c.s);
+      const eventDone = c.s.asOf >= c.s.event.endsAt;
+      return {
+        asOf: c.s.asOf,
+        dataRange: { start: c.s.dataStart, end: c.s.dataEnd },
+        event: c.s.event,
+        selection: { campaigns: sel.campaigns, from: sel.from, label: sel.label, segment: sel.segment, channel: sel.channel },
+        filters: filterOptions(c),
+        status: overallStatus(k.cards.pct.value, pc.latest?.index ?? null, eventDone),
+        kpis: k,
+        trends: trends(c.s, sel),
+        breakdown: campaignBreakdown(c.s, sel),
+        pacing: pc,
+      };
+    }
+    case "GET /api/funnel": {
+      const c = await ctxFor(db, asOf);
+      const sel = parseSelection(c.s, q);
+      const m = metricsAt(c.s, c.s.asOf, sel);
+      return { asOf: c.s.asOf, selection: { label: sel.label }, filters: filterOptions(c), overall: funnel(c.s), selected: m, bottleneck: bottleneck(c.s), campaigns: campaignBreakdown(c.s, sel).campaigns };
+    }
+    case "GET /api/sponsors":
+      return sponsorIntel(db, asOf);
+    case "GET /api/performance": {
+      const c = await ctxFor(db, asOf);
+      return { ...campaignPerformance(c.s), bets: betStates(c.s), thresholds: c.s.thresholds };
+    }
+    case "GET /api/budget": {
+      const c = await ctxFor(db, asOf);
+      return budgetView(c.s, c.plan);
     }
     case "GET /api/campaigns": {
       const c = await ctxFor(db, asOf);
@@ -172,14 +231,16 @@ export async function callApi(env: ApiEnv, method: string, pathWithQuery: string
     case "POST /api/tasks": {
       if (!b.title) bad("title is required");
       const now = nowIso();
-      const vals = TASK_FIELDS.map((f) => txt(b[f]) ?? (f === "status" ? "open" : f === "priority" ? "medium" : f === "source" ? "manual" : null));
+      if (b.progress !== undefined && b.progress !== null && b.progress !== "" && !(Number(b.progress) >= 0 && Number(b.progress) <= 100)) bad("progress must be 0-100");
+      const vals = TASK_FIELDS.map((f) => (f === "progress" ? (num(b.progress) ?? 0) : txt(b[f]) ?? (f === "status" ? "open" : f === "priority" ? "medium" : f === "source" ? "manual" : null)));
       const [row] = await db.query<any>(`INSERT INTO tasks (${TASK_FIELDS.join(", ")}, created_at, updated_at) VALUES (${TASK_FIELDS.map((_, i) => `$${i + 1}`).join(", ")}, $${TASK_FIELDS.length + 1}, $${TASK_FIELDS.length + 2}) RETURNING task_id`, [...vals, now, now]);
       await log(db, "task", String(row.task_id), "create", b, b.source === "copilot" ? "user (confirmed copilot proposal)" : "user");
       return { ok: true, task_id: row.task_id };
     }
     case "PATCH /api/tasks": {
       if (!b.task_id) bad("task_id is required");
-      await update(db, "tasks", "task_id", Number(b.task_id), TASK_FIELDS, b);
+      if ("progress" in b && b.progress !== null && b.progress !== "" && !(Number(b.progress) >= 0 && Number(b.progress) <= 100)) bad("progress must be 0-100");
+      await update(db, "tasks", "task_id", Number(b.task_id), TASK_FIELDS, b, ["progress"]);
       await log(db, "task", String(b.task_id), "update", b);
       return { ok: true };
     }

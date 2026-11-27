@@ -4,7 +4,7 @@ import path from "node:path";
 const root = process.cwd();
 const results = JSON.parse(fs.readFileSync(path.join(root, "test-results.json"), "utf8"));
 const recs: any[] = fs.readdirSync(path.join(root, "test-artifacts")).flatMap((f) => JSON.parse(fs.readFileSync(path.join(root, "test-artifacts", f), "utf8")));
-const order = ["T1", "T1b", "T2", "T2b", "T3", "T4", "T5", "T6", "T6b", "T6c", "T7", "T8", "T9", "T10", "X1", "X2", "H1", "H2", "H3"];
+const order = ["T1", "T1b", "T2", "T2b", "T3", "T4", "T5", "T6", "T6b", "T6c", "T7", "T8", "T9", "T10", "X1", "X2", "H1", "H2", "H3", "R1", "R1b", "R2", "R3", "R3b", "R3c", "R4", "R5"];
 recs.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
 const esc = (s: string) => String(s).replace(/\|/g, "\\|").replace(/\n/g, " ");
 const passed = results.numPassedTests, total = results.numTotalTests;

@@ -30488,8 +30488,11 @@ INSERT INTO assumptions VALUES
 ('showup_alert_rate', 0.72, 'Show-up alert: confirmed -> came below this', 'share', 'EXTERNAL', 'PheedLoop Event Data Lab #05 (2026): free-event median no-show ~28%', '', '2026-11-26T00:00:00'),
 ('budget_burn_tolerance', 0.15, 'Budget alert when spend share exceeds elapsed-time share by this margin', 'share', 'DECISION', '', '', '2026-11-26T00:00:00'),
 ('min_n_high', 300.0, 'Sample size for ''high'' evidence (registrants)', 'people', 'DECISION', 'Deck confidence rubric', '', '2026-11-26T00:00:00'),
-('min_n_status', 30.0, 'Minimum registrants before a bet''s cost rule can trigger Scale/Change/Stop', 'people', 'DECISION', 'Prevents judging a channel on a handful of sign-ups', '', '2026-11-26T00:00:00'),
-('min_n_medium', 100.0, 'Sample size for ''medium'' evidence (registrants)', 'people', 'DECISION', 'Deck confidence rubric', '', '2026-11-26T00:00:00');
+('min_n_status', 30.0, 'Minimum registrants before a bet''s cost rule can trigger Scale/Optimize/Stop', 'people', 'DECISION', 'Prevents judging a channel on a handful of sign-ups', '', '2026-11-26T00:00:00'),
+('min_n_medium', 100.0, 'Sample size for ''medium'' evidence (registrants)', 'people', 'DECISION', 'Deck confidence rubric', '', '2026-11-26T00:00:00'),
+('campaign_expensive_mult', 1.5, 'Campaign STOP check: unit cost above this multiple of the blended cost counts as expensive', 'x', 'DECISION', 'Campaign decision rule (Campaign Performance page)', '', '2026-11-26T00:00:00'),
+('campaign_drift_max', 1.5, 'Campaign scalability: late/early cost-per-registrant ratio above this means saturating', 'x', 'DECISION', 'Worst observed 2025 drift was 1.5x', '', '2026-11-26T00:00:00'),
+('campaign_brochure_min', 0.55, 'Pre-event proxy for downstream quality: brochure-download share of registrants', 'share', 'DECISION', 'Used only before show-up is observable', '', '2026-11-26T00:00:00');
 
 INSERT INTO bets VALUES
 ('B1', 1, 'College & club partnerships', 'DOUBLE DOWN', 'Club codes, group sign-ups, leaderboard, an ambassador per partner college', 'Meera Iyer', 0.7, 'Observed, n >= 300, stable before/after Mar 15', 'Cost of each new college', 'Cost per registrant; brochure share', 'College approval lead time'),

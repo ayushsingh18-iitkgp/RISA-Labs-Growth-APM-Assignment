@@ -9,6 +9,9 @@ import { budgetAllocation, forecasts, recommendAllocation, scenario, type Scenar
 import { alerts, evaluateExperiment, targetStatus } from "../engine/insights";
 import { DATA_AVAILABILITY, DICTIONARY } from "../engine/dictionary";
 import { inr, num, pct } from "./format";
+import { sponsorIntel } from "../engine/sponsor";
+import { trends } from "../engine/views";
+import { campaignPerformance } from "../engine/performance";
 
 export type Tag = "OBSERVED" | "CALCULATED" | "MODELLED" | "ASSUMED" | "EXTERNAL" | "DECISION";
 export interface Fact {
@@ -153,7 +156,7 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: "get_campaign_diagnosis",
-    description: "Per campaign: efficient? scalable? downstream attendance? expensive? sample sufficient? evidence type and decision (SCALE/TEST/CHANGE/STOP).",
+    description: "Per campaign: efficient? scalable? downstream attendance? expensive? sample sufficient? evidence type and decision (SCALE/TEST/OPTIMIZE/STOP).",
     parameters: obj({ campaign_id: { type: "string" } }),
     run: (ctx, a) => {
       const d = diagnosis(ctx.s).filter((x) => !a?.campaign_id || x.campaignId === a.campaign_id);
@@ -172,7 +175,7 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: "get_bet_status",
-    description: "Five-bet control panel: computed SCALE / CHANGE / STOP / INSUFFICIENT_DATA status per bet from threshold rules, current value, thresholds and recommended action. Optional bet_id B1..B5.",
+    description: "Five-bet control panel: computed SCALE / OPTIMIZE / STOP / INSUFFICIENT_DATA status per bet from threshold rules, current value, thresholds and recommended action. Optional bet_id B1..B5.",
     parameters: obj({ bet_id: { type: "string" } }),
     run: (ctx, a) => {
       const st = betStates(ctx.s).filter((b) => !a?.bet_id || b.betId === a.bet_id);
@@ -412,6 +415,118 @@ export const TOOLS: ToolDef[] = [
     },
   },
 ];
+
+const SPONSOR_TOOLS: ToolDef[] = [
+  {
+    name: "get_sponsor_pipeline",
+    description: "Sponsor funnel and pipeline as of the selected date: companies identified, contacted, responded, interested, meetings, qualified, proposals, negotiation, won, lost; open proposed value, weighted pipeline (historical stage win rate), reported confirmed value, targets. Cash collected is NOT recorded.",
+    parameters: obj(),
+    run: async (ctx) => {
+      const x = await sponsorIntel(ctx.db, ctx.s.asOf);
+      const c = x.counts, v = x.values;
+      const facts: Fact[] = [
+        ...x.funnel.map((f) => F(f.label, f.value, num(f.value), "CALCULATED" as Tag, "sp_* tables, deduplicated, as of date")),
+        F("Open opportunities", c.open, num(c.open), "CALCULATED"),
+        F("In negotiation", c.negotiation, num(c.negotiation), "CALCULATED"),
+        F("Lost or withdrawn", c.lost, num(c.lost), "CALCULATED"),
+        F("Open pipeline (proposed value, not confirmed)", v.openPipeline, inr(v.openPipeline), "OBSERVED", "sp_opportunity_history.proposed_value_inr"),
+        F("Weighted pipeline", v.weightedPipeline, inr(v.weightedPipeline), "CALCULATED", v.weightedNote),
+        F("Reported confirmed value (signed, NOT cash)", v.confirmedReported, inr(v.confirmedReported), "OBSERVED", "confirmed_value_inr at partner_confirmed"),
+        F("Cash collected", null, "not recorded in the dataset", "OBSERVED"),
+      ];
+      if (x.target) {
+        facts.push(F(`Qualified brands goal (${x.target.version})`, x.target.qualifiedGoal, num(x.target.qualifiedGoal), "OBSERVED", "sp_targets"));
+        facts.push(F(`Confirmed partnerships goal (${x.target.version})`, x.target.confirmedGoal, num(x.target.confirmedGoal), "OBSERVED", "sp_targets"));
+      }
+      for (const st of x.stages) if (st.winRate !== null && st.key !== "partner_confirmed" && st.key !== "lost") facts.push(F(`Historical win rate from ${st.stage}`, st.winRate, pct(st.winRate), "CALCULATED", `${st.winRateN} closed opportunities`));
+      return { tool: "get_sponsor_pipeline", args: {}, title: "Sponsor pipeline", available: true, facts, notes: [v.cashNote], table: { columns: ["Stage", "Opportunities", "Proposed value", "Confirmed value"], rows: x.stages.map((st) => [st.stage, st.count, inr(st.proposedValue), inr(st.confirmedValue)]) }, raw: x };
+    },
+  },
+  {
+    name: "get_sponsor_companies",
+    description: "Company-level sponsor list with derived status (Interested, Meeting Scheduled, Proposal Sent, Negotiation, Won, Lost, Contacted), interest level, stage, value, owner, next action, follow-up flag. Optional filter: name, status, interest (High/Medium/Low), industry, follow_up (true).",
+    parameters: obj({ name: { type: "string" }, status: { type: "string" }, interest: { type: "string" }, industry: { type: "string" }, follow_up: { type: "boolean" }, limit: { type: "number" } }),
+    run: async (ctx, a) => {
+      const x = await sponsorIntel(ctx.db, ctx.s.asOf);
+      let rows = x.companies;
+      if (a?.name) rows = rows.filter((c) => String(c.name).toLowerCase().includes(String(a.name).toLowerCase()));
+      if (a?.status) rows = rows.filter((c) => String(a.status).toLowerCase().split(",").some((s0) => c.status.toLowerCase() === s0.trim()));
+      if (a?.interest) rows = rows.filter((c) => c.interest.toLowerCase() === String(a.interest).toLowerCase());
+      if (a?.industry) rows = rows.filter((c) => String(c.industry).toLowerCase().includes(String(a.industry).toLowerCase()));
+      if (a?.follow_up) rows = rows.filter((c) => c.followUp);
+      const order = ["Negotiation", "Proposal Sent", "Meeting Scheduled", "Interested", "Won", "Contacted", "Lost", "Opted out", "Not contacted"];
+      rows = [...rows].sort((p, q) => order.indexOf(p.status) - order.indexOf(q.status) || (q.expectedValue ?? 0) - (p.expectedValue ?? 0));
+      const lim = Math.min(Number(a?.limit ?? 12), 25);
+      const facts: Fact[] = [F("Companies matching", rows.length, num(rows.length), "CALCULATED"), F("Follow-up threshold (days without activity)", 14, "14", "DECISION")];
+      for (const c of rows.slice(0, lim)) facts.push(F(`${c.name} (${c.industry})`, c.expectedValue, `${c.status}${c.stage ? ` · ${c.stage}` : ""}${c.expectedValue !== null ? ` · ${inr(c.expectedValue)}` : ""} · owner ${c.owner}`, "CALCULATED"));
+      return { tool: "get_sponsor_companies", args: a ?? {}, title: "Sponsor companies", available: true, facts, notes: [x.definitions.interested, "Status and interest level are derived from interaction, qualification and opportunity history (rules shown on the Sponsor Intelligence page)."], raw: rows.slice(0, 25) };
+    },
+  },
+  {
+    name: "get_sponsor_industries",
+    description: "Sponsor interest by industry: companies, interested companies, opportunities, wins, open and confirmed value.",
+    parameters: obj(),
+    run: async (ctx) => {
+      const x = await sponsorIntel(ctx.db, ctx.s.asOf);
+      const facts: Fact[] = [];
+      for (const i of x.industries) {
+        facts.push(F(`${i.industry}: interested companies`, i.interested, `${num(i.interested)} of ${num(i.companies)}`, "CALCULATED"));
+        facts.push(F(`${i.industry}: won`, i.won, num(i.won), "CALCULATED"));
+        facts.push(F(`${i.industry}: confirmed value (reported)`, i.confirmedValue, inr(i.confirmedValue), "OBSERVED"));
+      }
+      return { tool: "get_sponsor_industries", args: {}, title: "Sponsor interest by industry", available: true, facts, raw: x.industries };
+    },
+  },
+  {
+    name: "get_sponsor_campaigns",
+    description: "Sponsor outreach campaigns compared: brands touched, positive responses, meetings, opportunities, wins, reported confirmed value.",
+    parameters: obj(),
+    run: async (ctx) => {
+      const x = await sponsorIntel(ctx.db, ctx.s.asOf);
+      const rows = [...x.campaigns].sort((p, q) => q.won - p.won || q.confirmedValue - p.confirmedValue);
+      const facts: Fact[] = rows.map((c) => F(c.name, c.won, `${num(c.won)} won of ${num(c.opportunities)} opportunities · ${inr(c.confirmedValue)} reported · ${num(c.positive)} positive responses`, "CALCULATED"));
+      return { tool: "get_sponsor_campaigns", args: {}, title: "Sponsor outreach campaigns", available: true, facts, raw: rows };
+    },
+  },
+  {
+    name: "get_trend",
+    description: "Registration trend for the selected date: weekly cumulative registrations and confirmed, last 7 days vs previous 7 days, and per-campaign registrations in the last 14 days.",
+    parameters: obj({ campaign_id: { type: "string" } }),
+    run: (ctx, a) => {
+      const sel = { campaigns: a?.campaign_id ? [String(a.campaign_id)] : null, from: null };
+      const tr = trends(ctx.s, sel);
+      const m = tr.momentum;
+      const facts: Fact[] = [
+        F("Registrations, last 7 days", m.last7, num(m.last7), "CALCULATED", `window ending ${m.windowEnd}`),
+        F("Registrations, previous 7 days", m.prev7, num(m.prev7), "CALCULATED"),
+        F("Change, last 7 vs previous 7 days", m.change, m.change === null ? "n/a" : `${m.change >= 0 ? "+" : ""}${pct(m.change)}`, "CALCULATED"),
+      ];
+      const pts = tr.weekly.filter((w) => w.label.startsWith("T-"));
+      for (let i = Math.max(1, pts.length - 4); i < pts.length; i++) facts.push(F(`New registrations in week to ${pts[i].label}`, pts[i].registered - pts[i - 1].registered, num(pts[i].registered - pts[i - 1].registered), "CALCULATED"));
+      if (!a?.campaign_id) {
+        const end = m.windowEnd;
+        const cut = new Date(end + "T00:00:00Z"); cut.setUTCDate(cut.getUTCDate() - 14);
+        const cutD = cut.toISOString().slice(0, 10);
+        for (const c of campaignMetrics(ctx.s).filter((x) => x.hasHistory)) {
+          const t2 = trends(ctx.s, { campaigns: [c.campaignId], from: cutD }).momentum;
+          facts.push(F(`${c.name}: last 7 vs previous 7 days`, t2.last7 - t2.prev7, `${num(t2.last7)} vs ${num(t2.prev7)}`, "CALCULATED"));
+        }
+      }
+      return { tool: "get_trend", args: a ?? {}, title: "Registration trend", available: true, facts, notes: [m.note], raw: tr };
+    },
+  },
+  {
+    name: "get_campaign_priority",
+    description: "Campaign prioritisation: 0-100 priority score (efficiency, volume, downstream quality, evidence) with SCALE / TEST / OPTIMIZE / STOP decision and reasons.",
+    parameters: obj(),
+    run: (ctx) => {
+      const p = campaignPerformance(ctx.s);
+      const facts: Fact[] = p.rows.map((r) => F(`${r.name} priority score`, r.score, `${r.score}/100 · ${r.decision} · ${r.unitLabel.toLowerCase()} ${inr(r.unitCost)}`, "CALCULATED"));
+      return { tool: "get_campaign_priority", args: {}, title: "Campaign priority", available: true, facts, notes: [p.method, p.caveat], raw: p };
+    },
+  },
+];
+TOOLS.push(...SPONSOR_TOOLS);
 
 export async function sponsorReported(ctx: Ctx) {
   const rows = await ctx.db.query<any>("SELECT history_id, opportunity_id, stage, confirmed_value_inr, effective_at FROM sp_opportunity_history ORDER BY _row_id");

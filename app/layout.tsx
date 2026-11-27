@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { Shell } from "@/components/shell";
 
 export const metadata: Metadata = {
-  title: "CampusFest Growth Center",
+  title: "RISA Growth Command Center · CampusFest Bengaluru",
   description: "Attendee-growth command center with a grounded AI copilot (RISA Labs Growth APM assignment).",
 };
 

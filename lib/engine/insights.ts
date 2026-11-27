@@ -125,7 +125,7 @@ export function alerts(s: Snapshot, planS: Snapshot = s): Alert[] {
   for (const st of betStates(s)) {
     if (st.status === "STOP") {
       out.push({ id: `bet-${st.betId}-stop`, severity: "high", type: st.metricKey === "cost_per_registrant" ? "cost" : "data_quality", metric: `${st.name}: ${st.metricLabel}`, current: st.value === null ? "n/a" : st.unit === "INR" ? `Rs ${Math.round(st.value)}` : st.unit === "share" ? pct(st.value) : st.value.toFixed(1), threshold: st.stopRule, diagnosis: st.reason, action: st.action, betId: st.betId });
-    } else if (st.status === "CHANGE" && st.metricKey === "cost_per_registrant") {
+    } else if (st.status === "OPTIMIZE" && st.metricKey === "cost_per_registrant") {
       out.push({ id: `bet-${st.betId}-change`, severity: "medium", type: "cost", metric: `${st.name}: ${st.metricLabel}`, current: st.value === null ? "n/a" : `Rs ${Math.round(st.value)}`, threshold: `scale ${st.scaleRule}; stop ${st.stopRule}`, diagnosis: st.reason, action: st.action, betId: st.betId });
     } else if (st.status === "INSUFFICIENT_DATA") {
       out.push({ id: `bet-${st.betId}-nodata`, severity: "info", type: "data_quality", metric: `${st.name}: ${st.metricLabel}`, current: "cannot be calculated", threshold: st.scaleRule, diagnosis: st.reason, action: st.action, betId: st.betId });

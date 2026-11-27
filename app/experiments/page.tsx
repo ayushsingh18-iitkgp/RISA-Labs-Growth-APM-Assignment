@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { send, useApi, useApp } from "@/components/app-context";
-import { Card, inr, Loading, num, pct } from "@/components/ui";
+import { Card, inr, Loading, num, pct, PageHead } from "@/components/ui";
 
 const EMPTY = { name: "", bet_id: "B1", campaign_id: "", hypothesis: "", audience: "", control: "", treatment: "", budget_inr: "0", start_date: "", end_date: "", primary_kpi: "", success_threshold: "", stop_threshold: "", status: "planned" };
 
@@ -33,7 +33,7 @@ export default function Experiments() {
   };
   return (
     <div className="stack">
-      <div className="spread"><h1>Experiments</h1><button className="primary" onClick={() => setForm({ ...EMPTY })}>+ New experiment</button></div>
+      <PageHead title="Growth Experiments" desc="Pre-registered tests for the bets that need causal evidence. Results use a two-proportion z-test with the minimum detectable effect; anything with p ≥ 0.05 is reported as directional only." right={<button className="primary" onClick={() => setForm({ ...EMPTY })}>+ New experiment</button>} />
       {form && (
         <Card title={form.experiment_id ? `Edit ${form.experiment_id}` : "New experiment"}>
           <form className="inline" onSubmit={(e) => { e.preventDefault(); save(); }}>
@@ -53,7 +53,7 @@ export default function Experiments() {
       {data.experiments.map((e: any) => (
         <Card key={e.experiment_id} title={<>{e.experiment_id} · {e.name} <span className="badge b-na">{e.status}</span></>} right={<button onClick={() => setForm(Object.fromEntries(Object.entries(e).filter(([k]) => !["evaluation", "results"].includes(k)).map(([k, v]) => [k, v ?? ""])))}>Edit</button>}>
           <div className="grid g2">
-            <table className="t">
+            <div className="tbl-wrap"><table className="t">
               <tbody>
                 <tr><td>Hypothesis</td><td>{e.hypothesis}</td></tr>
                 <tr><td>Bet · campaign</td><td>{e.bet_id} · {e.campaign_id}</td></tr>
@@ -66,7 +66,7 @@ export default function Experiments() {
                 <tr><td>Stop threshold</td><td>{e.stop_threshold}</td></tr>
                 <tr><td>Result · decision</td><td>{e.result ?? "—"} · {e.decision ?? "—"}</td></tr>
               </tbody>
-            </table>
+            </table></div>
             <div className="stack">
               <div className={`banner ${e.evaluation?.hasResults ? "info" : "warn"}`}><b>Evaluation:</b> {e.evaluation?.verdict}</div>
               {e.evaluation?.metrics?.map((m: any) => (

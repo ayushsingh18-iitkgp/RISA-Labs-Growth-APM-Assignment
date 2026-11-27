@@ -445,7 +445,7 @@ export function bottleneck(s: Snapshot) {
 /* ------------------------------------------------------------------ */
 /* Bet metrics + Scale / Change / Stop status                           */
 /* ------------------------------------------------------------------ */
-export type BetStatus = "SCALE" | "CHANGE" | "STOP" | "INSUFFICIENT_DATA";
+export type BetStatus = "SCALE" | "OPTIMIZE" | "STOP" | "INSUFFICIENT_DATA";
 
 function cprAt(s: Snapshot, campaignId: string, cutoff: string): number | null {
   const b = base(s);
@@ -578,7 +578,7 @@ export function betStates(s: Snapshot): BetState[] {
       reason = `${METRIC_LABEL[t.metric_key]} ${fmt(value)} meets the scale line ${fmt(sc)}${secondary !== null ? ` and ${METRIC_LABEL[t.secondary_metric_key]} is ${fmt2(secondary)}` : ""}.`;
       action = String(t.scale_action);
     } else {
-      status = "CHANGE";
+      status = "OPTIMIZE";
       const why = !better(value, sc)
         ? `${METRIC_LABEL[t.metric_key]} ${fmt(value)} sits between scale ${fmt(sc)} and stop ${fmt(st)}`
         : `${METRIC_LABEL[t.secondary_metric_key]} ${fmt2(secondary!)} misses its scale line ${fmt2(Number(t.secondary_scale))}`;
@@ -633,16 +633,19 @@ export function diagnosis(s: Snapshot) {
     const unit = c.costPerVisitor ?? c.costPerRegistration;
     const blended = c.costPerVisitor !== null ? blendedCpv : blendedCpr;
     const efficient = unit !== null && blended !== null ? unit <= blended : null;
-    const expensive = unit !== null && blended !== null ? unit > 1.5 * blended : null;
-    const downstream = c.showUpRate !== null && overallShow !== null ? c.showUpRate >= overallShow : c.brochureShare !== null ? c.brochureShare >= 0.55 : null;
-    const scalable = c.planBudget !== null ? (c.costDrift === null || c.costDrift <= 1.5) && c.planBudget <= c.spend * capMult + 1 : c.costDrift === null || c.costDrift <= 1.5;
+    const expMult = s.assumptions.campaign_expensive_mult ?? 1.5;
+    const driftMax = s.assumptions.campaign_drift_max ?? 1.5;
+    const broMin = s.assumptions.campaign_brochure_min ?? 0.55;
+    const expensive = unit !== null && blended !== null ? unit > expMult * blended : null;
+    const downstream = c.showUpRate !== null && overallShow !== null ? c.showUpRate >= overallShow : c.brochureShare !== null ? c.brochureShare >= broMin : null;
+    const scalable = c.planBudget !== null ? (c.costDrift === null || c.costDrift <= driftMax) && c.planBudget <= c.spend * capMult + 1 : c.costDrift === null || c.costDrift <= driftMax;
     const sampleOk = c.sample === "High" ? "Yes" : c.sample === "Medium" ? "Partly (directional)" : "No";
     const bet = states.find((b) => b.betId === c.betId);
-    let decision: "SCALE" | "TEST" | "CHANGE" | "STOP";
+    let decision: "SCALE" | "TEST" | "OPTIMIZE" | "STOP";
     if (efficient && downstream && c.sample === "High") decision = "SCALE";
     else if (efficient && downstream) decision = "TEST";
     else if (expensive && downstream === false) decision = "STOP";
-    else decision = "CHANGE";
+    else decision = "OPTIMIZE";
     const why: string[] = [];
     if (unit !== null && blended !== null) why.push(`${c.costPerVisitor !== null ? "Cost per verified visitor" : "Cost per registrant"} Rs ${Math.round(unit)} vs blended Rs ${Math.round(blended)}`);
     if (c.showUpRate !== null && overallShow !== null) why.push(`show-up ${(c.showUpRate * 100).toFixed(1)}% vs overall ${(overallShow * 100).toFixed(1)}%`);

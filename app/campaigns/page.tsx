@@ -1,144 +1,136 @@
 "use client";
-import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useState } from "react";
+import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { send, useApi, useApp } from "@/components/app-context";
-import { Card, inr, Loading, num, pct, Status, Tag } from "@/components/ui";
+import { axisProps, Banner, barTooltipStyle, CAMPAIGN_HEX, Card, CHART, DataTable, inr, Loading, num, PageHead, pct, Progress, Status, Tag } from "@/components/ui";
 
-const SORTS: Record<string, { label: string; get: (c: any) => number | null; asc: boolean }> = {
-  cpv: { label: "Cost per verified visitor (low → high)", get: (c) => c.costPerVisitor, asc: true },
-  show: { label: "Show-up rate (high → low)", get: (c) => c.showUpRate, asc: false },
-  contrib: { label: "Contribution to visitors (high → low)", get: (c) => c.contribution, asc: false },
-  cpr: { label: "Cost per registrant (low → high)", get: (c) => c.costPerRegistration, asc: true },
-  spend: { label: "Spend (high → low)", get: (c) => c.spend, asc: false },
-};
-const EMPTY = { name: "", channel: "", bet_id: "B1", owner: "", status: "planned", start_date: "", end_date: "", budget_inr: "", target_registrations: "", kpi: "", kpi_threshold: "", experiment_id: "", notes: "" };
+const fmtVal = (b: any) => (b.value === null ? "cannot be calculated" : b.unit === "INR" ? inr(b.value) : b.unit === "share" ? pct(b.value) : num(b.value, 1));
+const yn = (v: boolean | null) => (v === null ? <span className="muted">unknown</span> : v ? "Yes" : <span style={{ color: "var(--red)" }}>No</span>);
 
-export default function Campaigns() {
-  const { data, error } = useApi<any>("/api/campaigns");
-  const { bump, toast } = useApp();
-  const [sort, setSort] = useState("cpv");
-  const [fBet, setFBet] = useState("");
+export default function CampaignPerformance() {
+  const { data, error } = useApi<any>("/api/performance");
+  const { bump, toast, asOf } = useApp();
   const [fDec, setFDec] = useState("");
-  const [fSample, setFSample] = useState("");
-  const [edit, setEdit] = useState<any>(null);
-  const rows = useMemo(() => {
-    if (!data) return [];
-    const s = SORTS[sort];
-    return data.metrics
-      .filter((c: any) => c.hasHistory)
-      .map((c: any) => ({ ...c, dx: data.diagnosis.find((d: any) => d.campaignId === c.campaignId) }))
-      .filter((c: any) => (!fBet || c.betId === fBet) && (!fDec || c.dx?.decision === fDec) && (!fSample || c.sample === fSample))
-      .sort((a: any, b: any) => {
-        const x = s.get(a), y = s.get(b);
-        if (x === null) return 1;
-        if (y === null) return -1;
-        return s.asc ? x - y : y - x;
-      });
-  }, [data, sort, fBet, fDec, fSample]);
+  const [th, setTh] = useState<Record<string, any>>({});
   if (!data) return <Loading error={error} />;
-  const save = async () => {
-    try {
-      if (edit.campaign_id) await send("PATCH", "/api/campaigns", edit);
-      else await send("POST", "/api/campaigns", edit);
-      toast("Campaign saved");
-      setEdit(null);
-      bump();
-    } catch (e: any) {
-      toast(`Error: ${e.message}`);
-    }
+  const rows = data.rows.filter((r: any) => !fDec || r.decision === fDec);
+  const counts = ["SCALE", "TEST", "OPTIMIZE", "STOP"].map((d) => [d, data.rows.filter((r: any) => r.decision === d).length]);
+  const betTask = async (b: any) => {
+    await send("POST", "/api/tasks", { title: `${b.name}: ${b.action}`.slice(0, 140), owner: b.owner, priority: b.status === "STOP" ? "high" : "medium", bet_id: b.betId, reason: `${b.status}: ${b.reason}`, source: "dashboard", source_signal: `bet:${b.betId}:${b.status}` });
+    toast("Task created from bet signal");
+    bump();
   };
-  const betName = (id: string) => data.bets.find((b: any) => b.betId === id)?.name ?? id;
+  const campTask = async (r: any) => {
+    await send("POST", "/api/tasks", { title: `${r.name}: act on ${r.decision} decision`, owner: r.owner, priority: r.decision === "STOP" ? "high" : "medium", campaign_id: r.campaignId, bet_id: r.betId, reason: `${r.decision} (score ${r.score}/100): ${r.why}`, source: "dashboard", source_signal: `campaign:${r.campaignId}:${r.decision}` });
+    toast("Task created from campaign decision");
+    bump();
+  };
+  const saveTh = async (betId: string) => {
+    await send("PATCH", "/api/bets", { bet_id: betId, ...th[betId] }, asOf);
+    toast("Thresholds saved: statuses recomputed");
+    setTh({ ...th, [betId]: undefined });
+    bump();
+  };
   return (
     <div className="stack">
-      <h1>Campaigns</h1>
-      <Card
-        title={<>Channel / campaign performance <Tag t="CALCULATED" /></>}
-        right={
-          <div className="row">
-            <label>Sort<select value={sort} onChange={(e) => setSort(e.target.value)}>{Object.entries(SORTS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></label>
-            <label>Bet<select value={fBet} onChange={(e) => setFBet(e.target.value)}><option value="">All</option>{data.bets.map((b: any) => <option key={b.betId} value={b.betId}>{b.betId} {b.name}</option>)}</select></label>
-            <label>Recommendation<select value={fDec} onChange={(e) => setFDec(e.target.value)}><option value="">All</option>{["SCALE", "TEST", "CHANGE", "STOP"].map((d) => <option key={d}>{d}</option>)}</select></label>
-            <label>Evidence<select value={fSample} onChange={(e) => setFSample(e.target.value)}><option value="">All</option>{["High", "Medium", "Low"].map((d) => <option key={d}>{d}</option>)}</select></label>
-          </div>
-        }
-      >
-        <div className="scroll">
-          <table className="t">
-            <thead>
-              <tr><th>Campaign</th><th className="n">Spend</th><th className="n">Reach*</th><th className="n">Impr.</th><th className="n">Registrants</th><th className="n">Confirmed</th><th className="n">Visitors</th><th className="n">Show-up</th><th className="n">₹/registrant</th><th className="n">₹/visitor</th><th className="n">Share of visitors</th><th className="n">Brochure</th><th>Evidence</th><th>Recommendation</th></tr>
-            </thead>
-            <tbody>
-              {rows.map((c: any) => (
-                <tr key={c.campaignId}>
-                  <td><b>{c.name}</b><div className="small muted">{c.campaignId} · {c.betId ? `${c.betId} ${betName(c.betId)}` : "no bet"} · {c.owner}</div></td>
-                  <td className="n">{inr(c.spend)}</td><td className="n">{num(c.reach)}</td><td className="n">{num(c.impressions)}</td>
-                  <td className="n">{num(c.registrations)}</td><td className="n">{num(c.confirmed)}</td><td className="n">{c.visitors === null ? "—" : num(c.visitors)}</td>
-                  <td className="n">{pct(c.showUpRate)}</td><td className="n">{inr(c.costPerRegistration)}</td><td className="n"><b>{inr(c.costPerVisitor)}</b></td>
-                  <td className="n">{pct(c.contribution)}</td><td className="n">{pct(c.brochureShare)}</td>
-                  <td>{c.sample} <span className="small muted">(n={c.registrations})</span></td>
-                  <td><Status s={c.dx?.decision ?? "INSUFFICIENT_DATA"} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <PageHead title="Campaign Performance" desc="Prioritisation score and a rule-based decision for every campaign with history, plus the five growth bets with their configurable SCALE / OPTIMIZE / STOP thresholds." right={
+        <div className="row" style={{ gap: 6 }}>
+          <button className={`chip ${fDec === "" ? "on" : ""}`} onClick={() => setFDec("")}>All {data.rows.length}</button>
+          {counts.map(([d, n]) => <button key={d as string} className={`chip ${fDec === d ? "on" : ""}`} onClick={() => setFDec(d as string)}>{d as string} {n as number}</button>)}
         </div>
-        <p className="hint" style={{ marginTop: 8 }}>*Reach and impressions are platform-reported events, not unique people. Visitors are credited to the campaign on the person's registration (association, not causation). Evidence: High ≥ 300 registrants, Medium ≥ 100.</p>
+      } />
+
+      <div className="grid g21">
+        <Card title={<>Priority ranking <Tag t="CALCULATED" /></>} sub={`Blended ${data.observable ? "cost per verified visitor" : "cost per registrant"}: ${inr(data.blendedUnitCost)}`}>
+          <DataTable
+            rows={rows}
+            rowKey={(r: any) => r.campaignId}
+            initialSort="score"
+            cols={[
+              { key: "name", label: "Campaign", sort: (r: any) => r.name, render: (r: any) => <div className="row" style={{ gap: 8 }}><span style={{ width: 9, height: 9, borderRadius: 2, background: CAMPAIGN_HEX[r.campaignId] }} /><div><div className="cell-title">{r.name}</div><div className="cell-sub">{r.campaignId} · {r.betId ?? "no bet"} · {r.owner}</div></div></div> },
+              { key: "score", label: "Priority", num: true, sort: (r: any) => r.score, render: (r: any) => <div style={{ minWidth: 90 }}><b>{r.score}</b><span className="muted xs">/100</span><Progress value={r.score / 100} tone={r.score >= 75 ? "go" : r.score >= 55 ? "mid" : "stop"} /></div> },
+              { key: "unit", label: "Unit cost", num: true, sort: (r: any) => r.unitCost, render: (r: any) => inr(r.unitCost) },
+              { key: "vol", label: data.observable ? "Visitors" : "Registrants", num: true, sort: (r: any) => (data.observable ? r.visitors : r.registrations), render: (r: any) => num(data.observable ? r.visitors : r.registrations) },
+              { key: "q", label: data.observable ? "Show-up" : "Brochure", num: true, sort: (r: any) => (data.observable ? r.showUpRate : r.brochureShare), render: (r: any) => pct(data.observable ? r.showUpRate : r.brochureShare) },
+              { key: "ev", label: "Evidence", sort: (r: any) => r.registrations, render: (r: any) => <span className="small">{r.sample} <span className="muted">n={r.registrations}</span></span> },
+              { key: "dec", label: "Decision", sort: (r: any) => ["SCALE", "TEST", "OPTIMIZE", "STOP"].indexOf(r.decision), render: (r: any) => <Status s={r.decision} /> },
+              { key: "a", label: "", render: (r: any) => <button className="sm" onClick={() => campTask(r)}>Task</button> },
+            ]}
+          />
+          <p className="hint" style={{ marginTop: 8 }}>{data.method}</p>
+        </Card>
+        <Card title="Score breakdown" sub="Weighted components, 0–100">
+          <div style={{ height: 300 }}>
+            <ResponsiveContainer>
+              <BarChart data={data.rows} layout="vertical" margin={{ top: 0, right: 30, left: 0, bottom: 0 }}>
+                <CartesianGrid stroke={CHART.grid} horizontal={false} />
+                <XAxis type="number" domain={[0, 100]} {...axisProps} />
+                <YAxis type="category" dataKey="name" {...axisProps} width={120} />
+                <Tooltip {...barTooltipStyle} formatter={(v: any, _n: any, p: any) => [`${v}/100 · efficiency ${pct(p.payload.components.efficiency, 0)}, volume ${pct(p.payload.components.volume, 0)}, quality ${pct(p.payload.components.quality, 0)}, evidence ${pct(p.payload.components.evidence, 0)}`, "Score"]} />
+                <Bar dataKey="score" radius={[0, 4, 4, 0]} label={{ position: "right", fontSize: 11, fill: CHART.axis }}>
+                  {data.rows.map((r: any) => <Cell key={r.campaignId} fill={CAMPAIGN_HEX[r.campaignId] ?? CHART.primary} />)}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="small muted">Weights: efficiency {data.weights.efficiency * 100}% · volume {data.weights.volume * 100}% · downstream quality {data.weights.quality * 100}% · evidence {data.weights.evidence * 100}%.</div>
+        </Card>
+      </div>
+
+      <Card title={<>Decision diagnosis <Tag t="CALCULATED" /></>} sub="Why each campaign gets its decision">
+        <DataTable rows={rows} rowKey={(r: any) => r.campaignId} cols={[
+          { key: "n", label: "Campaign", render: (r: any) => <b>{r.name}</b> },
+          { key: "e", label: "Efficient?", render: (r: any) => yn(r.efficient) },
+          { key: "s", label: "Scalable?", render: (r: any) => yn(r.scalable) },
+          { key: "d", label: "Downstream quality?", render: (r: any) => yn(r.downstream) },
+          { key: "dec", label: "Decision", render: (r: any) => <Status s={r.decision} /> },
+          { key: "w", label: "Evidence", render: (r: any) => <span className="small">{r.why}</span> },
+        ]} />
+        <div className="stack tight" style={{ marginTop: 10 }}>
+          {data.decisionRules.text.map((t: string) => <div key={t} className="small">• {t}</div>)}
+          <div className="small muted">Configurable thresholds (Data &amp; Governance → Assumptions): expensive multiple {data.decisionRules.expensiveMult}× · max cost drift {data.decisionRules.driftMax}× · pre-event brochure share {pct(data.decisionRules.brochureMin, 0)}. <Link href="/data">Edit</Link></div>
+          <Banner kind="info">{data.caveat}</Banner>
+        </div>
       </Card>
 
-      <Card title="Campaign diagnosis (data-driven)">
-        <div className="scroll">
-          <table className="t">
-            <thead><tr><th>Campaign</th><th>Efficient?</th><th>Scalable?</th><th>Downstream attendance?</th><th>Expensive?</th><th>Sample sufficient?</th><th>Evidence type</th><th>Decision</th><th>Why</th></tr></thead>
-            <tbody>
-              {data.diagnosis.map((d: any) => {
-                const yn = (v: boolean | null) => (v === null ? "unknown" : v ? "Yes" : "No");
-                return (
-                  <tr key={d.campaignId}>
-                    <td><b>{d.name}</b></td><td>{yn(d.efficient)}</td><td>{yn(d.scalable)}</td><td>{yn(d.downstreamAttendance)}</td><td>{yn(d.expensive)}</td><td>{d.sampleSufficient}</td><td className="small">Observational</td><td><Status s={d.decision} /></td><td className="small">{d.why}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+      <Card title={<>Growth bets: SCALE / OPTIMIZE / STOP control panel <Tag t="CALCULATED" /></>} sub="Status is computed from the threshold table, never set by hand. Edit a threshold and every page recomputes.">
+        <div className="grid g3">
+          {data.bets.map((b: any) => {
+            const t = data.thresholds.find((x: any) => x.bet_id === b.betId);
+            const edit = th[b.betId];
+            return (
+              <div key={b.betId} className="card" style={{ padding: 14, boxShadow: "none" }}>
+                <div className="spread"><span className="mono muted">{b.betId} · rank {b.rank}</span><Status s={b.status} /></div>
+                <h3 style={{ margin: "6px 0 2px" }}>{b.name}</h3>
+                <div className="xs muted">{b.call} · owner {b.owner} · confidence {b.confidence}</div>
+                <div className="small" style={{ marginTop: 8 }}>{b.metricLabel}: <b style={{ fontSize: 16, color: "var(--ink)" }}>{fmtVal(b)}</b> <Tag t={b.value === null ? "NOT_RECORDED" : b.valueTag} /></div>
+                {b.secondaryKey && <div className="xs muted">{b.secondaryKey.replace(/_/g, " ")}: <b>{pct(b.secondaryValue)}</b></div>}
+                <table className="t" style={{ marginTop: 8 }}>
+                  <tbody>
+                    <tr><td style={{ width: 92 }}><Status s="SCALE" /></td><td className="small">{b.scaleRule}</td></tr>
+                    <tr><td><Status s="OPTIMIZE" /></td><td className="small">{b.changeRule}</td></tr>
+                    <tr><td><Status s="STOP" /></td><td className="small">{b.stopRule}</td></tr>
+                  </tbody>
+                </table>
+                <div className="small" style={{ marginTop: 8 }}><b>Why:</b> {b.reason}</div>
+                <div className="small"><b>Action:</b> {b.action}</div>
+                <div className="row" style={{ marginTop: 10 }}>
+                  <button className="sm" onClick={() => betTask(b)}>Create task</button>
+                  <button className="sm ghost" onClick={() => setTh({ ...th, [b.betId]: edit ? undefined : { scale_threshold: t.scale_threshold, stop_threshold: t.stop_threshold, secondary_scale: t.secondary_scale ?? "", secondary_stop: t.secondary_stop ?? "" } })}>{edit ? "Cancel" : "Edit thresholds"}</button>
+                </div>
+                {edit && (
+                  <form className="stack tight" style={{ marginTop: 8 }} onSubmit={(e) => { e.preventDefault(); saveTh(b.betId); }}>
+                    {["scale_threshold", "stop_threshold", "secondary_scale", "secondary_stop"].map((k) => (
+                      <label key={k}>{k.replace(/_/g, " ")}<input type="number" step="any" value={edit[k]} onChange={(e) => setTh({ ...th, [b.betId]: { ...edit, [k]: e.target.value } })} /></label>
+                    ))}
+                    <button className="primary sm">Save &amp; recompute</button>
+                  </form>
+                )}
+              </div>
+            );
+          })}
         </div>
-        <p className="hint" style={{ marginTop: 8 }}>Rules: efficient = cost per visitor ≤ blended; expensive = &gt; 1.5× blended; downstream = show-up ≥ overall; scalable = late/early cost drift ≤ 1.5× and plan within the 2× cap. SCALE needs all three positives plus a high sample; TEST if the sample is medium; STOP if expensive with weak downstream attendance.</p>
-      </Card>
-
-      <Card title="Campaign management (next edition plan)" right={<button className="primary" onClick={() => setEdit({ ...EMPTY })}>+ New campaign</button>}>
-        <div className="scroll">
-          <table className="t">
-            <thead><tr><th>ID</th><th>Name</th><th>Bet</th><th>Owner</th><th>Status</th><th>Dates</th><th className="n">Budget</th><th className="n">Target regs</th><th>KPI · threshold</th><th>Experiment</th><th>Notes</th><th /></tr></thead>
-            <tbody>
-              {data.plan.map((p: any) => (
-                <tr key={p.campaign_id}>
-                  <td className="mono">{p.campaign_id}</td><td><b>{p.name}</b></td><td>{p.bet_id}</td><td>{p.owner}</td><td>{p.status}</td>
-                  <td className="small">{p.start_date ?? "—"} → {p.end_date ?? "—"}</td><td className="n">{inr(Number(p.budget_inr))}</td><td className="n">{p.target_registrations ?? "—"}</td>
-                  <td className="small">{p.kpi} · {p.kpi_threshold}</td><td>{p.experiment_id ?? "—"}</td><td className="small">{p.notes ?? ""}</td>
-                  <td><button onClick={() => setEdit({ ...EMPTY, ...Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v ?? ""])) })}>Edit</button></td>
-                </tr>
-              ))}
-              <tr><td colSpan={6}><b>Total planned budget</b></td><td className="n"><b>{inr(data.plan.filter((p: any) => p.status !== "stopped").reduce((t: number, p: any) => t + Number(p.budget_inr), 0))}</b></td><td colSpan={5} className="small muted">Edits flow straight into forecasts, scenarios, budget allocation and the copilot.</td></tr>
-            </tbody>
-          </table>
-        </div>
-        {edit && (
-          <div className="card" style={{ marginTop: 12, background: "#fafbfd" }}>
-            <h3 style={{ marginBottom: 8 }}>{edit.campaign_id ? `Edit ${edit.campaign_id}` : "Create campaign"}</h3>
-            <form className="inline" onSubmit={(e) => { e.preventDefault(); save(); }}>
-              {[["name", "Name"], ["channel", "Channel"], ["owner", "Owner"], ["kpi", "KPI"], ["kpi_threshold", "Threshold"], ["experiment_id", "Experiment ID"]].map(([k, l]) => (
-                <label key={k}>{l}<input value={edit[k]} onChange={(e) => setEdit({ ...edit, [k]: e.target.value })} required={k === "name"} /></label>
-              ))}
-              <label>Bet<select value={edit.bet_id} onChange={(e) => setEdit({ ...edit, bet_id: e.target.value })}>{data.bets.map((b: any) => <option key={b.betId} value={b.betId}>{b.betId} {b.name}</option>)}</select></label>
-              <label>Status<select value={edit.status} onChange={(e) => setEdit({ ...edit, status: e.target.value })}>{["planned", "active", "paused", "stopped", "completed"].map((s) => <option key={s}>{s}</option>)}</select></label>
-              <label>Start<input type="date" value={edit.start_date} onChange={(e) => setEdit({ ...edit, start_date: e.target.value })} /></label>
-              <label>End<input type="date" value={edit.end_date} onChange={(e) => setEdit({ ...edit, end_date: e.target.value })} /></label>
-              <label>Budget (₹)<input type="number" value={edit.budget_inr} onChange={(e) => setEdit({ ...edit, budget_inr: e.target.value })} /></label>
-              <label>Target registrations<input type="number" value={edit.target_registrations} onChange={(e) => setEdit({ ...edit, target_registrations: e.target.value })} /></label>
-              <label style={{ gridColumn: "1 / -1" }}>Notes<textarea rows={2} value={edit.notes} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} /></label>
-              <div className="row"><button className="primary" type="submit">Save</button><button type="button" onClick={() => setEdit(null)}>Cancel</button></div>
-            </form>
-            {!edit.campaign_id && <p className="hint">A new campaign has no history, so the model cannot estimate its return (it is shown as 0 incremental visitors until data arrives).</p>}
-          </div>
-        )}
       </Card>
     </div>
   );

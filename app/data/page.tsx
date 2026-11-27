@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { send, useApi, useApp } from "@/components/app-context";
-import { Card, inr, Loading, num, Tag } from "@/components/ui";
+import { Card, inr, Loading, num, Tag, PageHead } from "@/components/ui";
 
 function Editor() {
   const { bump, toast, asOf } = useApp();
@@ -34,7 +34,7 @@ function Editor() {
             <button onClick={async () => setRows((await send("GET", `/api/admin?campaign=${camp}`)).rows)}>Load spend rows</button>
           </div>
           {rows.length > 0 && (
-            <table className="t">
+            <div className="tbl-wrap"><table className="t">
               <thead><tr><th>activity_id</th><th>date</th><th className="n">spend</th><th /></tr></thead>
               <tbody>
                 {rows.map((r) => (
@@ -45,7 +45,7 @@ function Editor() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           )}
           <form className="inline" style={{ marginTop: 8 }} onSubmit={(e) => { e.preventDefault(); go({ action: "add_spend", ...spend }, "Spend row added"); }}>
             <label>Campaign<input value={spend.campaign_id} onChange={(e) => setSpend({ ...spend, campaign_id: e.target.value })} /></label>
@@ -104,11 +104,11 @@ export default function DataPage() {
   };
   return (
     <div className="stack">
-      <h1>Data &amp; Governance</h1>
+      <PageHead title="Data & Governance" desc="Edit source rows and assumptions, check data quality, and read the metric dictionary. Every edit is logged and every page recomputes from the changed tables." />
       <Editor />
       <div className="grid g2">
         <Card title={<>Assumptions (editable) <Tag t="ASSUMED" /></>}>
-          <table className="t">
+          <div className="tbl-wrap"><table className="t">
             <thead><tr><th>Assumption</th><th className="n">Value</th><th>Tag · source</th></tr></thead>
             <tbody>
               {data.assumptions.map((a: any) => (
@@ -119,23 +119,23 @@ export default function DataPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </Card>
         <div className="stack">
           <Card title="Plan targets (next edition)">
-            <table className="t">
+            <div className="tbl-wrap"><table className="t">
               <tbody>
                 {data.planTargets.map((t: any) => (
                   <tr key={t.key}><td className="small"><b>{t.label}</b><div className="muted">{t.source}</div></td><td className="n"><input type="number" defaultValue={t.value} style={{ width: 100 }} onBlur={(e) => Number(e.target.value) !== Number(t.value) && upd("update_plan_target", t.key, e.target.value)} /></td><td><Tag t={t.tag} /></td></tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           </Card>
           <Card title="Dataset target versions (att_targets)">
-            <table className="t">
+            <div className="tbl-wrap"><table className="t">
               <thead><tr><th>Effective</th><th>Version</th><th className="n">Identified</th><th className="n">Registrations</th><th className="n">Visitors</th><th className="n">Budget</th></tr></thead>
               <tbody>{data.targets2025.map((t: any, i: number) => <tr key={i}><td className="small">{String(t.effective_at).replace("T", " ")}</td><td className="small">{t.target_version}</td><td className="n">{num(t.identified_external_people_goal)}</td><td className="n">{num(t.registration_goal)}</td><td className="n">{num(t.unique_external_visitors_goal)}</td><td className="n">{inr(t.marketing_budget_inr)}</td></tr>)}</tbody>
-            </table>
+            </table></div>
           </Card>
           <Card title="What the data cannot answer">
             <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{data.unavailable.map((u: any) => <li key={u.topic}><b>{u.topic.replace(/_/g, " ")}:</b> {u.explanation}{u.proxy ? ` Proxy: ${u.proxy}.` : ""}</li>)}</ul>
@@ -145,7 +145,7 @@ export default function DataPage() {
 
       <Card title="Source tables: row counts, duplicate IDs, missing values, date coverage" right={<span className="small muted">DB: {data.dbKind} · last change {String(q.latestRefresh ?? "").replace("T", " ")}</span>}>
         <div className="scroll">
-          <table className="t">
+          <div className="tbl-wrap"><table className="t">
             <thead><tr><th>Table</th><th>Stable ID</th><th className="n">Rows</th><th className="n">Unique IDs</th><th className="n">Duplicate rows</th><th>Date coverage</th><th>Missing values</th></tr></thead>
             <tbody>
               {q.tables.map((t: any) => (
@@ -156,16 +156,16 @@ export default function DataPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </div>
         <p className="hint" style={{ marginTop: 8 }}>Duplicate rows are import retries of the same stable ID; the engine keeps one row per ID. Missing values are expected where a field does not apply (e.g. walk-ins have no campaign).</p>
       </Card>
 
       <div className="grid g2">
         <Card title="Entity definitions">
-          <table className="t">
+          <div className="tbl-wrap"><table className="t">
             <tbody>{q.entityDefinitions.map((e: any) => <tr key={e.entity}><td><b>{e.entity}</b><div className="mono muted">{e.grain}</div></td><td className="small">{e.rule}{e.counts ? <div className="mono muted">{JSON.stringify(e.counts)}</div> : null}</td></tr>)}</tbody>
-          </table>
+          </table></div>
         </Card>
         <Card title="Known limitations and governance warnings">
           <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{q.warnings.map((w: any) => <li key={w.topic} style={{ marginBottom: 6 }}><b>{w.topic}:</b> {w.text}</li>)}</ul>
@@ -174,10 +174,10 @@ export default function DataPage() {
 
       <Card title="Data dictionary">
         <div className="scroll">
-          <table className="t">
+          <div className="tbl-wrap"><table className="t">
             <thead><tr><th>Metric</th><th>Definition</th><th>Formula</th><th>Source</th><th>Grain</th><th>Caveat</th></tr></thead>
             <tbody>{data.dictionary.map((d: any) => <tr key={d.key}><td><b>{d.metric}</b> <Tag t={d.tag} /></td><td className="small">{d.definition}</td><td className="small mono">{d.formula}</td><td className="small">{d.source}</td><td className="small">{d.grain}</td><td className="small">{d.caveat}</td></tr>)}</tbody>
-          </table>
+          </table></div>
         </div>
       </Card>
     </div>

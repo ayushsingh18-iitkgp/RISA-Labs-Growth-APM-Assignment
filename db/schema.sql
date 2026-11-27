@@ -421,6 +421,9 @@ CREATE TABLE tasks (
   source TEXT DEFAULT 'manual',   -- manual | copilot | alert
   source_signal TEXT,
   status TEXT NOT NULL DEFAULT 'open', -- open | in_progress | done | cancelled
+  progress INTEGER DEFAULT 0,          -- 0-100, entered by the owner
+  depends_on TEXT,                     -- comma-separated task_ids
+  notes TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );

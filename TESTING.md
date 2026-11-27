@@ -1,8 +1,8 @@
 # Testing report
 
-Generated from an actual run of `npm run test:report` (Vitest 2 files) on 2026-11-26 19:47:13 UTC.
+Generated from an actual run of `npm run test:report` (Vitest 3 files) on 2026-11-26 23:53:35 UTC.
 
-**Result: 19/19 tests passed.** Each test runs against a fresh in-memory Postgres (PGlite) seeded from the unchanged source workbooks, and calls the same engine, tool and API code the app uses.
+**Result: 27/27 tests passed.** Each test runs against a fresh in-memory Postgres (PGlite) seeded from the unchanged source workbooks, and calls the same engine, tool and API code the app uses.
 
 | # | Test | Input | Expected | Actual | Pass/Fail |
 |---|---|---|---|---|---|
@@ -25,22 +25,33 @@ Generated from an actual run of `npm run test:report` (Vitest 2 files) on 2026-1
 | H1 | Validator catches invented numbers | Draft with an invented '9,999' | grounded draft passes; invented number flagged | grounded: true; invented: false (unverified 9,999) | PASS |
 | H2 | LLM hallucination fallback | Stubbed Gemini reply containing an invented '777' | Draft rejected; grounded rule-based answer shown | mode gemini-fallback; note: Gemini draft rejected: numbers not found in tool evidence (777). Showing the grounded rule-based answer. | PASS |
 | H3 | LLM tool-calling path | Stubbed Gemini: functionCall get_target_status → answer citing its result | Accepted (mode gemini) with tool evidence attached | mode gemini; answer: **Answer:** 2,050 unique verified visitors (CALCULATED).; validation: Gemini draft passed number validation against tool evidence. | PASS |
+| R1 | Sponsor pipeline from source data | GET /api/sponsors (latest) | 180 brands, 60 qualified, 58 opportunities, 24 won, ₹22,40,000 signed (reported), ₹14,40,000 open, cash = not recorded, expected close = not recorded | 180 brands, 60 qualified, 58 opps, 24 won, signed 2240000, open 1440000, cash null | PASS |
+| R1b | Sponsor pipeline as of an earlier date | asOf=2025-02-15 | 88 brands, 2 won, launch-plan goals | 88 brands, 2 won, Sponsor launch plan | PASS |
+| R2 | Filters | segment=B1; channel=referrals | B1 → 970 registrants (520 + 450), ₹73,000 spend; referrals → 350 | all 2800; B1 970 (C01,C04), spend 73000; referrals 350 | PASS |
+| R3 | Sponsor pipeline value question | What is our sponsorship pipeline value? | Signed ₹22,40,000 (reported), open ₹14,40,000 (not signed), cash not recorded; all numbers verified | Reported confirmed sponsor value is ₹22,40,000 across 24 signed partnerships. A further ₹14,40,000 is open pipeline (proposed, not signed) across 26 opportunities; weighted by historical stage win rates that is about ₹10,97,419. Cash collected is not recorded in the dataset, so none of these figures should be read as money received. | PASS |
+| R3b | Sponsor interest questions | Which companies are interested…? / Which industries…? | Company list led by negotiation-stage brands; Consumer products leads interest (20 of 36) | 46 companies are interested and not yet signed or lost. Furthest along: Cedar Pantry (Consumer products, Negotiation, ₹1… \| Consumer products shows the most sponsor interest: 20 of 36 companies interested, 5 signed. By interested companies: Con… | PASS |
+| R3c | Registration decline question | Why are registrations declining? | 279 vs 331 in the last two weeks before the event; says the cause is not recorded | Registrations are declining: 279 in the last 7 days vs 331 in the 7 days before (-15.7%). Campaigns with fewer registrations than the week before: Paid Social (19 vs 41), College Partnerships (65 vs 87), Campus Ambassadors (44 vs 53). | PASS |
+| R4 | Task progress and dependencies | create 2 tasks (2nd depends on 1st, 40%); PATCH progress 150 | fields saved; progress 150 rejected | progress 40, depends_on 1, notes "after walkthrough", invalid rejected true | PASS |
+| R5 | Configurable SCALE/OPTIMIZE/STOP thresholds | campaign_expensive_mult 1.5 → 3 | Paid Social STOP → OPTIMIZE (₹274 is 2.0× blended ₹134) | STOP → OPTIMIZE | PASS |
 
 ## Browser end-to-end check (static build, real Chromium)
 
 The exported site was served as static files (exactly what GitHub Pages serves) and driven in Chromium with Playwright (`scripts/e2e.mjs`). The database ran inside the page.
 
 ```
-1. First visit: embedded Postgres started and datasets loaded in 0.3 s
-   Command Center north star (actual visitors): 2,050
-2. Copilot before edit: Blended cost per verified visitor is ₹134 (₹2,74,000 ÷ 2,050 visitors). By campaign it ranges from ₹69 (Student Referrals) to ₹337 (Creator 
+1. First visit: embedded Postgres started and datasets loaded in 4.9 s
+   Executive Overview: target 2,200, achievement 2,050, status "Narrowly missed"
+   Filters: registrants all campaigns 2,800 → Paid Social only 680
+   Sponsor Intelligence: interested 77, signed 24, signed value ₹22.40L, cash "Not recorded"
+2. Analyst before edit: Blended cost per verified visitor is ₹134 (₹2,74,000 ÷ 2,050 visitors). By campaign it ranges from ₹69 (Student Referrals) to ₹337 (Creator 
 3. Data editor: added ₹20,000 Paid Social spend on 2025-04-01 (writes to att_daily_marketing)
-4. Copilot after edit:  Blended cost per verified visitor is ₹143 (₹2,94,000 ÷ 2,050 visitors). By campaign it ranges from ₹69 (Student Referrals) to ₹337 (Creator 
+4. Analyst after edit:   Blended cost per verified visitor is ₹143 (₹2,94,000 ÷ 2,050 visitors). By campaign it ranges from ₹69 (Student Referrals) to ₹337 (Creator 
    Answer changed: true
+   Sponsor question: Reported confirmed sponsor value is ₹22,40,000 across 24 signed partnerships. A further ₹14,40,000 is open pipeline (proposed, not signed) across 26 opportunities; weight
 5. Unsupported question: The dataset contains reported confirmed partnership value (confirmed_value_inr), not verified bank receipts or payment records. I cannot determine act
-6. Copilot drafted a task; confirmed by clicking 'Confirm & create task'
-7. After reload: task still listed on Execution page (persisted in IndexedDB)
-   After reload, Command Center spend row: Marketing spend ₹2,94,000 ₹3,00,000 98.0%
+6. Analyst drafted a task; confirmed by clicking 'Confirm & create task'
+7. After reload: task still listed on Tasks & Execution (persisted in IndexedDB)
+   After reload, Executive Overview budget spent: ₹2,94,000 (includes the added ₹20,000 row)
 8. Reset to source data: done
 ```
 

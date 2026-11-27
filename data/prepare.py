@@ -245,6 +245,9 @@ CREATE TABLE tasks (
   source TEXT DEFAULT 'manual',   -- manual | copilot | alert
   source_signal TEXT,
   status TEXT NOT NULL DEFAULT 'open', -- open | in_progress | done | cancelled
+  progress INTEGER DEFAULT 0,          -- 0-100, entered by the owner
+  depends_on TEXT,                     -- comma-separated task_ids
+  notes TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -314,8 +317,11 @@ def main():
         ("showup_alert_rate", 0.72, "Show-up alert: confirmed -> came below this", "share", "EXTERNAL", "PheedLoop Event Data Lab #05 (2026): free-event median no-show ~28%", ""),
         ("budget_burn_tolerance", 0.15, "Budget alert when spend share exceeds elapsed-time share by this margin", "share", "DECISION", "", ""),
         ("min_n_high", 300, "Sample size for 'high' evidence (registrants)", "people", "DECISION", "Deck confidence rubric", ""),
-        ("min_n_status", 30, "Minimum registrants before a bet's cost rule can trigger Scale/Change/Stop", "people", "DECISION", "Prevents judging a channel on a handful of sign-ups", ""),
+        ("min_n_status", 30, "Minimum registrants before a bet's cost rule can trigger Scale/Optimize/Stop", "people", "DECISION", "Prevents judging a channel on a handful of sign-ups", ""),
         ("min_n_medium", 100, "Sample size for 'medium' evidence (registrants)", "people", "DECISION", "Deck confidence rubric", ""),
+        ("campaign_expensive_mult", 1.5, "Campaign STOP check: unit cost above this multiple of the blended cost counts as expensive", "x", "DECISION", "Campaign decision rule (Campaign Performance page)", ""),
+        ("campaign_drift_max", 1.5, "Campaign scalability: late/early cost-per-registrant ratio above this means saturating", "x", "DECISION", "Worst observed 2025 drift was 1.5x", ""),
+        ("campaign_brochure_min", 0.55, "Pre-event proxy for downstream quality: brochure-download share of registrants", "share", "DECISION", "Used only before show-up is observable", ""),
     ]
     S.append("INSERT INTO assumptions VALUES\n" + ",\n".join(
         "(" + ", ".join([lit(k, 'TEXT'), repr(float(v)), lit(l, 'TEXT'), lit(u, 'TEXT'), lit(t, 'TEXT'), lit(src, 'TEXT'), lit(sen, 'TEXT'), lit(now, 'TEXT')]) + ")"

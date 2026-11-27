@@ -9,6 +9,7 @@ import { DATA_AVAILABILITY } from "../engine/dictionary";
 import { nowIso } from "../time";
 import { runTool, type Evidence, type Fact } from "./tools";
 import { inr, num, pct, signed } from "./format";
+import { sponsorIntel } from "../engine/sponsor";
 
 export interface ConvState {
   lastIntent?: string;
@@ -98,6 +99,19 @@ export function detectIntent(q: string, state: ConvState): string {
   const t = q.trim().toLowerCase();
   if (/^(why|why\?|how come|explain( that| this)?|why is that|and why|why so)\??$/.test(t)) return "followup_why";
   if (/^(should (i|we) (do|go ahead with|make) (it|that|this)|should (i|we)\??|is (it|that) (worth it|a good idea)|do it\??|go ahead\??)/.test(t)) return "should_i";
+  const createTask = /\b(create|add|make|log|open|raise|assign|draft)\b.*\b(task|action item|to-?do|reminder|follow-?up)\b|^remind/.test(t);
+  const SPONSOR = /sponsor|\bbrands?\b|compan(y|ies)|pipeline|\bdeals?\b|signed|partnership (value|pipeline|deals?)|\bprospects?\b/;
+  const cashQ = DATA_AVAILABILITY.find((d) => d.topic === "cash_collected")!.patterns.some((p) => p.test(q));
+  if (!createTask && !cashQ && SPONSOR.test(t) && !/activation|uplift/.test(t)) {
+    if (/industr|sector|categor/.test(t)) return "sponsor_industries";
+    if (/cash|revenue|value|worth|how much|money|₹|\brs\b|amount|collected|received/.test(t)) return "sponsor_value";
+    if (/follow-?up|stale|chase|nudge|stuck/.test(t)) return "sponsor_followup";
+    if (/interest|want to sponsor|keen|warm|likely|hot/.test(t)) return "sponsor_interest";
+    if (/channel|outreach|campaign|source|approach/.test(t)) return "sponsor_campaigns";
+    return "sponsor_pipeline";
+  }
+  if (/(registrations?|sign-?ups?).*(declin|dropping|drop|falling|fall|slow|down)|(declin|drop|fall|slow)\w*.*(registrations?|sign-?ups?)|\btrend\b|momentum/.test(t)) return "trend";
+  if (/which (campaigns?|channels?) (should )?(gets?|deserves?|receives?) (more|the most|additional|extra)?\s*(budget|money|spend|funding)|(more|extra) budget\b(?!.*\d)|priorit(y|ise|ize) (the )?(campaigns?|channels?)|priority score/.test(t)) return "priority";
   for (const d of DATA_AVAILABILITY) {
     if (d.patterns.some((p) => p.test(q))) {
       if (d.topic === "causal_incrementality" && HYPOTHETICAL.test(q) && !FACTUAL_CAUSAL.test(q)) break;
@@ -304,7 +318,7 @@ export async function answerWithRules(ctx: Ctx, question: string, state: ConvSta
     }
     case "compare": {
       const t = question.toLowerCase();
-      const metric = /show-?up|attend/.test(t) ? "show_up" : /regist|sign-?up/.test(t) ? "cost_per_registrant" : /contribut|share|volume|most visitors/.test(t) ? "contribution" : /brochure/.test(t) ? "brochure_share" : "cost_per_visitor";
+      const metric = /show-?up|attend|conver/.test(t) ? "show_up" : /regist|sign-?up/.test(t) ? "cost_per_registrant" : /contribut|share|volume|most visitors/.test(t) ? "contribution" : /brochure/.test(t) ? "brochure_share" : "cost_per_visitor";
       const order = /worst|bottom|least|weakest|most expensive|expensive|poor/.test(t) ? "worst" : "best";
       const e = await use("compare_campaigns", { metric, order });
       const r = (e.raw as any).ranking as any[];
@@ -348,9 +362,9 @@ export async function answerWithRules(ctx: Ctx, question: string, state: ConvSta
     case "bets": {
       const e = await use("get_bet_status", st.betId ? { bet_id: st.betId } : {});
       const bs = e.raw as any[];
-      const scale = bs.filter((b) => b.status === "SCALE"), stop = bs.filter((b) => b.status === "STOP"), nd = bs.filter((b) => b.status === "INSUFFICIENT_DATA"), ch = bs.filter((b) => b.status === "CHANGE");
+      const scale = bs.filter((b) => b.status === "SCALE"), stop = bs.filter((b) => b.status === "STOP"), nd = bs.filter((b) => b.status === "INSUFFICIENT_DATA"), ch = bs.filter((b) => b.status === "OPTIMIZE");
       return out(
-        `${scale.length ? `Scale: ${scale.map((b) => `${b.name} (${b.reason})`).join("; ")}.` : "No bet currently meets its scale line."}${ch.length ? ` Change: ${ch.map((b) => b.name).join(", ")}.` : ""}${stop.length ? ` Stop: ${stop.map((b) => b.name).join(", ")}.` : ""}${nd.length ? ` Not enough data to judge: ${nd.map((b) => b.name).join(", ")}.` : ""}`,
+        `${scale.length ? `Scale: ${scale.map((b) => `${b.name} (${b.reason})`).join("; ")}.` : "No bet currently meets its scale line."}${ch.length ? ` Optimize: ${ch.map((b) => b.name).join(", ")}.` : ""}${stop.length ? ` Stop: ${stop.map((b) => b.name).join(", ")}.` : ""}${nd.length ? ` Not enough data to judge: ${nd.map((b) => b.name).join(", ")}.` : ""}`,
         { recommendation: bs.map((b) => `${b.betId} → ${b.action}`).join(" "), confidence: "Medium", caveat: "Statuses are recomputed from live data against the threshold table. Insufficient data is never shown as a pass or fail." }
       );
     }
@@ -434,19 +448,102 @@ export async function answerWithRules(ctx: Ctx, question: string, state: ConvSta
       const b = await use("get_bet_status");
       const bn = await use("identify_bottleneck");
       const al = await use("get_alerts");
+      const sp = await use("get_sponsor_companies", { follow_up: true, limit: 3 });
       const bs = b.raw as any[];
       const bot = (bn.raw as any).bottleneck;
       const top = (al.raw as any[]).find((a) => a.severity !== "info");
       return out(
-        `1) ${bs.filter((x) => x.status === "SCALE").map((x) => `Scale ${x.name}: ${x.action}`).join("; ") || "No bet meets its scale line yet."} 2) Fix the ${bot?.label ?? "weakest"} stage (${pct(bot?.rate)} vs ${pct(bot?.benchmark)} best). 3) ${top ? `Act on the ${top.type} alert: ${top.action}` : "No active alerts."} 4) Start the experiments for bets without data: ${bs.filter((x) => x.status === "INSUFFICIENT_DATA").map((x) => x.name).join(", ") || "none"}.`,
+        `1) ${bs.filter((x) => x.status === "SCALE").map((x) => `Scale ${x.name}: ${x.action}`).join("; ") || "No bet meets its scale line yet."} 2) Fix the ${bot?.label ?? "weakest"} stage (${pct(bot?.rate)} vs ${pct(bot?.benchmark)} best). 3) ${top ? `Act on the ${top.type} alert: ${top.action}` : "No active alerts."} 4) Start the experiments for bets without data: ${bs.filter((x) => x.status === "INSUFFICIENT_DATA").map((x) => x.name).join(", ") || "none"}. 5) Sponsors: follow up the ${num(Number(sp.facts[0].value))} open conversations with no activity in 14+ days${(sp.raw as any[]).length ? `, starting with ${(sp.raw as any[]).slice(0, 3).map((r) => `${r.name} (${r.status})`).join(", ")}` : ""}.`,
         { confidence: "Medium", caveat: "Priorities come from live bet statuses, the bottleneck detector and alerts; incremental effects are modelled." }
+      );
+    }
+    case "sponsor_pipeline": {
+      const e = await use("get_sponsor_pipeline");
+      const x = e.raw as any;
+      const c = x.counts;
+      return out(
+        `Sponsor pipeline as of ${ctx.s.asOf.slice(0, 10)}: ${num(c.identified)} companies identified → ${num(c.contacted)} contacted → ${num(c.responded)} responded → ${num(c.interested)} interested → ${num(c.meetingsScheduled)} with meetings → ${num(c.qualified)} qualified → ${num(c.proposalsSent)} proposals → ${num(c.won)} signed. ${num(c.open)} opportunities are still open (${num(c.negotiation)} in negotiation) and ${num(c.lost)} were lost.${x.target ? ` Against the ${x.target.version} goals: ${num(c.qualified)} of ${num(x.target.qualifiedGoal)} qualified brands and ${num(c.won)} of ${num(x.target.confirmedGoal)} confirmed partnerships.` : ""}`,
+        { calculation: "Counts are distinct brands or opportunities after removing duplicate IDs, using only rows on or before the reporting date; stage = latest opportunity-history version.", caveat: x.values.cashNote, confidence: "High" }
+      );
+    }
+    case "sponsor_value": {
+      const e = await use("get_sponsor_pipeline");
+      const x = e.raw as any;
+      return out(
+        `Reported confirmed sponsor value is ${inr(x.values.confirmedReported)} across ${num(x.counts.won)} signed partnerships. A further ${inr(x.values.openPipeline)} is open pipeline (proposed, not signed) across ${num(x.counts.open)} opportunities; weighted by historical stage win rates that is about ${inr(x.values.weightedPipeline)}. Cash collected is not recorded in the dataset, so none of these figures should be read as money received.`,
+        { calculation: x.values.weightedNote, caveat: "Interested companies, qualified prospects, signed deals and cash are different things: only signed deals carry a confirmed value, and cash is not tracked.", recommendation: "Add invoice and payment-receipt dates to the sponsor tables to make cash measurable.", confidence: "High" }
+      );
+    }
+    case "sponsor_interest": {
+      const e = await use("get_sponsor_companies", { status: "negotiation,proposal sent,meeting scheduled,interested" });
+      const rows = e.raw as any[];
+      const total = Number(e.facts[0].value);
+      const list = rows.slice(0, 8).map((r) => `${r.name} (${r.industry}, ${r.status}${r.expectedValue !== null ? `, ${inr(r.expectedValue)} proposed` : ""})`).join("; ");
+      return out(
+        `${num(total)} companies are interested and not yet signed or lost. Furthest along: ${list || "none"}.`,
+        { calculation: "Interested = positive reply or partner interest form; the status comes from the latest interaction, qualification and opportunity records on or before the reporting date.", caveat: "Interest is not a commitment. Signed partners are counted separately under Won.", recommendation: "Work the Negotiation and Proposal Sent companies first; the full list with owners and next actions is on Sponsor Intelligence.", confidence: "High" }
+      );
+    }
+    case "sponsor_followup": {
+      const e = await use("get_sponsor_companies", { follow_up: true });
+      const rows = e.raw as any[];
+      const total = Number(e.facts[0].value);
+      return out(
+        `${num(total)} open sponsor conversations have had no activity for more than 14 days before ${ctx.s.asOf.slice(0, 10)}. Highest priority: ${rows.slice(0, 8).map((r) => `${r.name} (${r.status}, owner ${r.owner}): ${r.nextAction}`).join("; ") || "none"}.`,
+        { calculation: "Follow-up flag = status between Interested and Negotiation, and the last interaction or stage change is more than 14 days old.", confidence: "High", caveat: "Derived flag; the dataset has no follow-up due dates." }
+      );
+    }
+    case "sponsor_industries": {
+      const e = await use("get_sponsor_industries");
+      const rows = e.raw as any[];
+      const top = rows[0];
+      return out(
+        `${top.industry} shows the most sponsor interest: ${num(top.interested)} of ${num(top.companies)} companies interested, ${num(top.won)} signed. By interested companies: ${rows.map((r) => `${r.industry} ${num(r.interested)}`).join(", ")}. By signed deals the leader is ${[...rows].sort((a, b) => b.won - a.won)[0].industry} (${num([...rows].sort((a, b) => b.won - a.won)[0].won)}).`,
+        { calculation: "Interested = positive reply or partner interest form. Signed = latest opportunity stage partner_confirmed.", confidence: "High", caveat: "Reported values are partnership amounts, not cash." }
+      );
+    }
+    case "sponsor_campaigns": {
+      const e = await use("get_sponsor_campaigns");
+      const rows = e.raw as any[];
+      return out(
+        `${rows[0].name} converts best: ${num(rows[0].won)} of ${num(rows[0].opportunities)} opportunities signed (${inr(rows[0].confirmedValue)} reported). Full ranking: ${rows.map((r) => `${r.name} ${num(r.won)}/${num(r.opportunities)}`).join(", ")}.`,
+        { caveat: "Small samples per outreach channel (under 15 opportunities each): read as directional.", confidence: "Medium" }
+      );
+    }
+    case "trend": {
+      const e = await use("get_trend", camps[0] ? { campaign_id: camps[0] } : {});
+      const m = (e.raw as any).momentum;
+      const per = e.facts.filter((f) => f.label.endsWith(": last 7 vs previous 7 days")).sort((a, b) => Number(a.value) - Number(b.value));
+      const falling = per.filter((f) => Number(f.value) < 0).slice(0, 3);
+      const dir = m.change === null ? "cannot be compared" : m.change < 0 ? "are declining" : "are not declining";
+      return out(
+        `Registrations ${dir}: ${num(m.last7)} in the last 7 days vs ${num(m.prev7)} in the 7 days before${m.change !== null ? ` (${m.change >= 0 ? "+" : ""}${pct(m.change)})` : ""}.${falling.length ? ` Campaigns with fewer registrations than the week before: ${falling.map((f) => `${f.label.replace(": last 7 vs previous 7 days", "")} (${f.display})`).join(", ")}.` : ""}`,
+        { calculation: m.note, diagnosis: "Week-on-week comparison of first registrations by campaign; it shows where volume fell, not why people stopped registering.", caveat: "The dataset has no reason codes for registration declines; the cause is not recorded.", confidence: "Medium" }
+      );
+    }
+    case "priority": {
+      const e = await use("get_campaign_priority");
+      const p = e.raw as any;
+      const rows = p.rows as any[];
+      const scale = rows.filter((r) => r.decision === "SCALE");
+      const stop = rows.filter((r) => r.decision === "STOP");
+      const a = await use("recommend_allocation", { amount: 100000 });
+      const r = a.raw as any;
+      const capM = ctx.plan.assumptions.cap_mult ?? 2;
+      const atCap = scale.filter((x) => !r.lines.some((l: any) => l.campaignId === x.campaignId)).filter((x) => {
+        const pl = ctx.plan.plan.find((p) => p.campaign_id === x.campaignId);
+        return pl && Number(pl.budget_inr) >= x.spend * capM - 500;
+      });
+      return out(
+        `${scale.length ? `${scale.map((x) => `${x.name} (${x.score}/100)`).join(", ")} rank highest and meet the SCALE rule: they are at or below blended cost with strong downstream quality and large samples.` : "No campaign meets the SCALE rule yet."}${stop.length ? ` Do not add money to ${stop.map((x) => `${x.name} (${x.score}/100)`).join(", ")}: STOP rule.` : ""} ${atCap.length ? `${atCap.map((x) => x.name).join(" and ")} ${atCap.length > 1 ? "are" : "is"} already planned at the channel capacity cap, so new money cannot go there.` : ""} For the next ${inr(100000)} the allocator puts ${r.lines.map((l: any) => `${l.name} ${inr(l.amount)}`).join(", ") || "nothing"}, about ${num(r.expectedIncrementalVisitors)} extra visitors (modelled).${r.unplaced > 0 ? ` The other ${inr(r.unplaced)} has no productive home without breaching channel caps or funding STOP campaigns, so hold it or fund experiments.` : ""}`,
+        { calculation: p.method, caveat: p.caveat, confidence: "Medium" }
       );
     }
     case "create_task":
       return proposeTask(ctx, question, st, use, out);
     default:
       return out(
-        "I can only answer from the Growth Center's data. Try: 'How are we doing against target?', 'Where is the funnel bottleneck?', 'Which campaign is best?', 'What if I move ₹20k from paid to referrals?', 'Where should the next ₹50k go?', 'Which bets should we scale?', or 'Create a task to contact 5 colleges'. If your question needs data we don't track (cash, demographics, causal lift), I'll say so.",
+        "I can only answer from the Growth Center's data. Try: 'How are we doing against target?', 'Which companies are interested in sponsoring?', 'What is our sponsorship pipeline value?', 'Why are registrations declining?', 'Where is the funnel bottleneck?', 'Which campaign is best?', 'What if I move ₹20k from paid to referrals?', 'Where should the next ₹50k go?', 'Which bets should we scale?', or 'Create a task to contact 5 colleges'. If your question needs data we don't track (cash, demographics, causal lift), I'll say so.",
         { confidence: "Low" }
       );
   }
@@ -519,7 +616,7 @@ async function proposeTask(ctx: Ctx, q: string, st: ConvState, use: (n: string, 
   if (!title || title.length < 4) title = "Follow up on the latest signal";
   title = title.charAt(0).toUpperCase() + title.slice(1);
   const ownerM = q.match(/(?:owner|assign(?:ed)? to|for)\s+([A-Z][a-z]+(?:\s[A-Z][a-z]+)?)/);
-  const owner = ownerM?.[1] ?? plan?.owner ?? ctx.s.bets.find((b) => b.bet_id === betId)?.owner ?? "Growth lead";
+  let owner = ownerM?.[1] ?? plan?.owner ?? ctx.s.bets.find((b) => b.bet_id === betId)?.owner ?? "Growth lead";
   const dayM = q.match(/\b(by|before|on)\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i);
   const dateM = q.match(/\b(\d{4}-\d{2}-\d{2})\b/);
   const deadline = dateM?.[1] ?? (dayM ? nextWeekday(dayM[2]) : nextWeekday("friday"));
@@ -534,6 +631,17 @@ async function proposeTask(ctx: Ctx, q: string, st: ConvState, use: (n: string, 
       signal = `bet:${b.betId}:${b.status}`;
     }
   }
+  let brandOwner: string | null = null;
+  if (!reason && /sponsor|brand|compan|pantry|follow/i.test(q)) {
+    const all = await sponsorIntel(ctx.db, ctx.s.asOf);
+    const hit = all.companies.filter((c) => q.toLowerCase().includes(String(c.name).toLowerCase())).sort((a, b) => b.name.length - a.name.length)[0];
+    if (hit) {
+      await use("get_sponsor_companies", { name: hit.name });
+      reason = `${hit.name} (${hit.industry}) is ${hit.status}${hit.stage ? `, stage ${hit.stage}` : ""}${hit.expectedValue !== null ? `, value ${inr(hit.expectedValue)}` : ""}. Suggested next action: ${hit.nextAction}.`;
+      signal = `sponsor:${hit.brandId}:${hit.status}`;
+      brandOwner = hit.owner;
+    }
+  }
   if (!reason) {
     const e = await use("get_alerts");
     const a = (e.raw as any[]).find((x) => x.severity !== "info");
@@ -542,6 +650,7 @@ async function proposeTask(ctx: Ctx, q: string, st: ConvState, use: (n: string, 
       signal = `alert:${a.id}`;
     }
   }
+  if (brandOwner && !ownerM) owner = brandOwner;
   if (!reason) reason = "Requested by user; no live signal attached.";
   const priority = /urgent|asap|high/i.test(q) || /STOP|pacing/.test(signal) ? "high" : "medium";
   const payload = { title, owner, deadline, priority, campaign_id: cid ?? null, bet_id: betId ?? null, reason, source: "copilot", source_signal: signal || null };

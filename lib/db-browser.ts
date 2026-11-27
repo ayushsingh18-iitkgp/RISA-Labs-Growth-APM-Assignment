@@ -8,7 +8,7 @@
 import type { DB } from "./db";
 
 export const BASE = process.env.NEXT_PUBLIC_BASE_PATH || "";
-const SEED_VERSION = "2026-11-27.1"; // bump when db/*.sql changes so returning visitors get re-seeded
+const SEED_VERSION = "2026-11-27.2"; // bump when db/*.sql changes so returning visitors get re-seeded
 const DB_NAME = "idb://campusfest-growth-center";
 
 export async function loadSql(name: "schema.sql" | "seed.sql"): Promise<string> {

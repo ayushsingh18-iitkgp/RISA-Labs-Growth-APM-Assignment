@@ -27,7 +27,7 @@ jobs:
           cache: npm
       - name: Install
         run: npm ci
-      - name: Test (19 tests on the real datasets)
+      - name: Test (27 tests on the real datasets)
         run: npm test
       - name: Set base path (/<repo> for project sites, empty for <user>.github.io)
         run: |

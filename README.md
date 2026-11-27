@@ -1,27 +1,37 @@
-# CampusFest Growth Center — Bengaluru, Attendee Growth
+# RISA Growth Command Center — CampusFest Bengaluru, Attendee Growth
 
 **RISA Labs Growth APM assignment · Challenge A (Attendee Growth) · Ayush Singh**
 
-A working command center behind the 3-slide strategy: analytics dashboard, campaign/experiment/task management, and an embedded AI Growth Copilot that answers from the live database, refuses what the data cannot support, and turns insights into confirmed tasks.
+A working command center behind the 3-slide strategy. It has an executive dashboard, growth and funnel analytics, sponsor intelligence, campaign prioritisation, budget and ROI, campaign, experiment and task management, and the **RISA Growth Analyst**. The analyst answers from the live database, refuses what the data cannot support, and turns insights into confirmed tasks.
 
-**Live demo:** `https://<your-github-username>.github.io/<repo-name>/` (deployed by the included GitHub Actions workflow — see §15).
+**Live demo:** `https://ayushsingh18-iitkgp.github.io/RISA-Labs-Growth-APM-Assignment/` (deployed by the included GitHub Actions workflow — see §15).
 No server, no accounts: a real Postgres database (PGlite, compiled to WebAssembly) runs inside the browser, is loaded from the unchanged datasets on first visit, and keeps your edits in IndexedDB.
 
 - **North star:** unique verified external visitors.
 - **2025 baseline:** 2,050, against a revised goal of 2,200.
 - **Plan:** 2,445 base and 2,790 stretch on the same ₹3.0L budget.
 
-| Deliverable | Where |
-|---|---|
-| Working Growth Center (dashboard, funnel, bottleneck, pacing, alerts) | `/` Command Center |
-| Campaign performance + diagnosis + campaign management (CRUD) | `/campaigns` |
-| Five-bet control panel (computed Scale/Change/Stop) + ₹3.0L budget allocation | `/bets` |
-| What-if simulator + "Where should the next ₹X go?" | `/scenarios` |
-| Experiment management with significance / MDE | `/experiments` |
-| Execution: tasks, owners, deadlines + decision log | `/tasks` |
-| AI Growth Copilot (full page + drawer on every page) | `/copilot` |
-| Data quality, governance warnings, data dictionary, assumptions, **data editor** | `/data` |
-| Testing report (generated from a real run) | [`TESTING.md`](TESTING.md) |
+| Section (sidebar) | Route | What it does |
+|---|---|---|
+| Executive Overview | `/` | 8 KPI cards (target, achievement, %, gap, budget, spent, projected final, cost efficiency), each with progress, change vs 7 days earlier and a sparkline. Also: registrations vs expected pace, channel contribution, key insights, sponsor snapshot, campaign decisions and alerts. |
+| Growth Analytics | `/analytics` | Daily registrations, spend and admissions; weekly new registrations; cumulative cost per registrant; sortable campaign comparison. |
+| Funnel Analysis | `/funnel` | Attendee funnel with conversion and drop-off, the bottleneck and its drivers, stage conversion by campaign, and the sponsor funnel with stage win rates. |
+| Sponsor Intelligence | `/sponsors` | Pipeline volume and value kept separate (interested, qualified, proposals, negotiation, signed, open pipeline, weighted pipeline, signed value; cash = not recorded). Stage and value charts, industry interest, outreach campaigns, and a searchable, filterable company table with derived status, interest, follow-up flag and next action. |
+| Campaign Performance | `/campaigns` | 0–100 priority score, SCALE / TEST / OPTIMIZE / STOP decisions with reasons, configurable decision thresholds, and the five-bet control panel with editable thresholds. |
+| Growth Experiments | `/experiments` | Experiment CRUD; results with two-proportion z-test, p-value and MDE. |
+| Budget & ROI | `/budget` | Budget, spent, remaining, burn vs time, projected spend, cost per registrant and per visitor (revenue/cash: not recorded); spend and efficiency by campaign; the next-edition ₹3.0L plan; the what-if simulator; and the "next ₹X" allocator. |
+| Campaign Manager | `/manager` | Create, edit, activate or pause next-edition campaigns (owner, bet, dates, budget, target, KPI, experiment, notes). |
+| Tasks & Execution | `/tasks` | Board and table views with owner, deadline, priority, progress, dependencies (blocked flag), notes and source signal; decision log. |
+| RISA Growth Analyst | `/analyst` (and the drawer on every page) | Grounded Q&A over allowed tools, including sponsor questions; validator on every number; tasks drafted for confirmation. |
+| Data & Governance | `/data` | Data editor, assumptions (including decision thresholds), plan targets, data quality, dictionary, reset. |
+| Testing report | [`TESTING.md`](TESTING.md) | Generated from a real run. |
+
+**Global controls:** a reporting date (as-of) in the header, plus filters shared by Overview, Analytics and Funnel: campaigns (multi-select), growth segment (bet), channel, and trend start date. The header also shows the festival, city, campaign period, reporting date, computed status and last update.
+
+**Data honesty rules used in the redesign:**
+- Every figure comes from the source tables or a stated formula, and carries a tag: Observed, Calculated, Modelled, Assumed, Derived (rule-based label), or **Not recorded**.
+- No simulated values are used. Where the dataset has no field, the UI says "Not recorded" instead of inventing one. This applies to cash collected, payment dates, expected closing dates, sponsor outreach costs, ticket revenue and demographics.
+- Pipeline value is never shown as revenue. Signed value is a reported partnership amount, not cash.
 
 ---
 
@@ -59,7 +69,7 @@ Decision-matrix score: A = 32, B = 24 (full matrix in the strategy notes).
 | 5 | Paid rebuild / retargeting | Restructure | −247 / −202 | ₹80k | ₹292 forgone | 0.5 |
 | | **Net** | | **+395 / +740** | **₹3.0L** | | |
 
-These figures are computed by the app (`/bets`), not typed in. Rows may differ by ±1 from the deck because of rounding.
+These figures are computed by the app (Budget & ROI, `/budget`), not typed in. Rows may differ by ±1 from the deck because of rounding.
 
 **Prioritisation framework.**
 - Rank = extra visitors × evidence confidence.
@@ -86,7 +96,7 @@ These figures are computed by the app (`/bets`), not typed in. Rows may differ b
 | Source | Use |
 |---|---|
 | `data/source/Attendee Dataset.xlsx` (unchanged) | All growth analytics. 10 sheets loaded raw (duplicates kept). |
-| `data/source/Sponsor Dataset.xlsx` (unchanged) | Governance page, and to prove the copilot refuses "cash collected" (only reported `confirmed_value_inr` exists). |
+| `data/source/Sponsor Dataset.xlsx` (unchanged) | Sponsor Intelligence, the sponsor funnel and the analyst's sponsor tools. Cash collected is refused: only reported `confirmed_value_inr` exists. |
 | AISHE 2021-22 / 2020-21 (Ministry of Education), via Free Press Journal / PTI, Careers360 / PTI, Deccan Herald, Lok Sabha answer | City choice and audience size |
 | PheedLoop Event Data Lab #05 (2026): free-event median no-show ~28% vs ~17% for paid | Show-up alert benchmark (72%); sizing the show-up lift |
 | Cochrane review CD007458 (2013): SMS reminders, attendance risk ratio 1.14 (moderate-quality evidence, healthcare) | Upper reference for reminder lift (we use ¼–½ of it) |
@@ -224,33 +234,16 @@ Browser
 
 Why this shape: the brief asks for an *accessible link* with *persistent changes and reliable data updates*. A static site on GitHub Pages is free, needs no accounts or keys, and cannot go down for lack of a server. The analytics run on a real relational database (the same SQL the tests run in Node), not on hardcoded JSON.
 
-**Each page and what it does:**
+**Each page and what it does:** see the table at the top. Engine modules added for the redesign:
 
-- **Command Center**
-  - North star: actual, target in force, gap, % achieved, base and stretch forecasts, weekly trend.
-  - Target vs actual table.
-  - Real funnel with conversion and drop-off.
-  - Bottleneck detector: calculated by "recoverable people" against the best campaign at each stage.
-  - Pacing tracker: index and alert rule.
-  - Alert engine, with a "Create task" button on each alert.
-- **Campaigns**
-  - Performance table sorted by a decision metric, filterable by bet, recommendation and evidence.
-  - Data-driven diagnosis: efficient / scalable / downstream / expensive / sample / evidence type / decision.
-  - Campaign management CRUD: owner, status, dates, budget, target, KPI, threshold, experiment, notes.
-- **Bets & Budget**
-  - Five-bet control panel. Status is computed from `bet_thresholds` and never set by hand.
-  - A fourth state, ⚪ INSUFFICIENT DATA, is used instead of pretending to know.
-  - ₹3.0L allocation: current vs recommended, change, modelled incremental visitors, ₹ per incremental visitor, confidence, status.
-  - Editable thresholds.
-- **Scenarios**
-  - Simulator inputs: total budget, campaign budgets, conversion %, show-up pts, show-up lift, m, target, audience cap.
-  - The output is labelled *MODELLED SCENARIO — NOT OBSERVED DATA*.
-  - The "next ₹X" allocator is greedy and marginal: model gain × bet confidence, with caps, skipping STOP campaigns.
-- **Experiments:** hypothesis, arms, thresholds, status, results.
-  - Two-proportion z-test with p-value and minimum detectable effect.
-  - Anything with p ≥ 0.05 is labelled "directional only".
-- **Execution:** tasks (owner, deadline, priority, related campaign/bet, reason, source signal, status) and the decision log.
-- **Data & Governance:** data editor, assumptions, plan targets, target versions, row counts and duplicates, missing values, date coverage, entity definitions, warnings, dictionary.
+- `lib/engine/views.ts`: filtered metrics at any cut-off (`metricsAt`), daily and weekly trends, week-on-week momentum, KPI cards with change vs 7 days earlier and sparkline series, channel breakdown, and the overall status (pacing index before the event, % of target after it).
+- `lib/engine/sponsor.ts`: sponsor funnel, pipeline by stage, open / weighted / signed value, industry interest, outreach campaign comparison, and the company table.
+  - It uses the same governance as the attendee engine: duplicate IDs removed, as-of filtering, latest version per entity.
+  - Derived labels (status, interest level, follow-up flag, next action) use rules shown on the page.
+  - Win probability is the historical win rate of closed opportunities that reached the same stage.
+- `lib/engine/performance.ts`: priority score (40% efficiency, 25% volume, 20% downstream quality, 15% evidence; the weights are a product decision and are shown), campaign decisions, and the budget view (burn vs time, run-rate projection, spend by campaign, next-edition plan).
+- Campaign decision thresholds are assumptions you can edit in Data & Governance: `campaign_expensive_mult`, `campaign_drift_max` and `campaign_brochure_min`.
+- New endpoints: `/api/status`, `/api/analytics`, `/api/funnel`, `/api/sponsors`, `/api/performance`, `/api/budget`. Tasks gained `progress`, `depends_on` and `notes`.
 
 ## 10. AI architecture and anti-hallucination
 
@@ -263,7 +256,9 @@ question
      get_target_status, get_funnel_metrics, get_campaign_metrics, compare_campaigns,
      get_campaign_diagnosis, get_bet_status, get_budget_allocation, get_pacing, identify_bottleneck,
      run_scenario, recommend_allocation, get_experiments, get_alerts, get_tasks, propose_task,
-     check_data_availability, get_metric_definition, get_assumptions, get_data_quality
+     check_data_availability, get_metric_definition, get_assumptions, get_data_quality,
+     get_sponsor_pipeline, get_sponsor_companies, get_sponsor_industries, get_sponsor_campaigns,
+     get_trend, get_campaign_priority
  → each tool queries the live DB at the as-of date → Evidence {facts tagged OBSERVED/CALCULATED/MODELLED/ASSUMED}
  → answer:  (a) grounded composer (no key)  or  (b) Gemini via function calling (GEMINI_API_KEY)
  → validator (lib/copilot/validator.ts): every number in the answer must match evidence
@@ -306,7 +301,7 @@ question
 
 See [`TESTING.md`](TESTING.md), generated by `npm run test:report` from an actual run.
 
-**Result: 19/19 tests pass.** Coverage:
+**Result: 27/27 tests pass.** Coverage:
 - Target, funnel and ranking (T1–T3).
 - Budget scenario (T4).
 - Data modification (T5).
@@ -317,8 +312,9 @@ See [`TESTING.md`](TESTING.md), generated by `npm run test:report` from an actua
 - Bottleneck and pacing (X1–X2).
 - Hallucination validator and LLM fallback (H1–H3).
 - No future leakage (T1b) and duplicate handling (T2b).
+- Redesign (R1–R5): sponsor figures match the workbook and respect the as-of date, global filters change the numbers, sponsor and trend questions are answered from evidence, task progress/dependencies/notes, and configurable SCALE/OPTIMIZE/STOP thresholds.
 
-The static build was also served exactly as GitHub Pages serves it and driven end to end in Chromium: first-visit seeding, a data edit changing the copilot's answer, a refusal, a confirmed task, persistence after reload, and reset (results in `TESTING.md`).
+The static build was also served exactly as GitHub Pages serves it and driven end to end in Chromium (results in `TESTING.md`). The run covers first-visit seeding, the Overview KPIs, a filter changing the numbers, the Sponsor Intelligence KPIs, and a data edit changing the analyst's answer. It also covers a sponsor question, a refusal, a confirmed task, persistence after reload, and reset.
 
 ## 13. Known limitations
 
@@ -338,14 +334,14 @@ Requirements: Node.js 20+ (22 recommended). No accounts, keys or database server
 ```bash
 npm install
 npm run dev            # http://localhost:3000   (copies PGlite + SQL into public/, then starts Next.js)
-npm test               # 19 tests on a fresh in-memory Postgres with the real datasets
+npm test               # 27 tests on a fresh in-memory Postgres with the real datasets
 npm run build          # static site in ./out
 npm run preview        # serve ./out locally
 npm run test:report    # regenerate TESTING.md from a real run
 npm run prep:data      # regenerate db/*.sql from data/source/*.xlsx (Python 3 + pandas + openpyxl)
 ```
 
-Optional Gemini: open **AI Copilot → Optional: Gemini wording**, paste a free Google AI Studio key. It is stored only in that browser (never in the repo).
+Optional Gemini: open **RISA Growth Analyst → Optional: Gemini wording**, paste a free Google AI Studio key. It is stored only in that browser (never in the repo).
 
 ## 15. Deployment to GitHub Pages (free)
 
@@ -356,16 +352,16 @@ Optional Gemini: open **AI Copilot → Optional: Gemini wording**, paste a free 
 
 If the repository is named `<username>.github.io`, the site is served at the root and the workflow sets an empty base path automatically.
 
-## 16. Example copilot questions
+## 16. Example RISA Growth Analyst questions
 
-- How are we doing against target? · Why are visitors below target? · Where is the funnel bottleneck?
+- Are we on track? · What should we prioritise this week? · Where is the funnel bottleneck?
+- Which companies are interested in sponsoring? · Which industries show the highest sponsorship interest? · What is our sponsorship pipeline value? · Which sponsors need follow-up? · Which sponsor outreach channel works best?
+- Which campaign has the best conversion? · Why are registrations declining? · Which campaign should get more budget?
 - Which campaign is best? → Why? → What if I cut its budget by 20%? → Should I do it?
-- What happens if I move ₹20k from paid to referrals? · What if conversion falls by 10%? · What if the target is 3,000?
-- Where should the next ₹50k go? · Which bets should we scale? · Are we on pace with sign-ups? · Any alerts?
-- What is the cost per verified visitor? · How many confirmed registrations do we have? · What does show-up rate mean?
-- Create a task to contact five colleges by Friday (→ Confirm)
+- What happens if I move ₹20k from paid to referrals? · What if conversion falls by 10%? · Where should the next ₹50k go?
+- Create a task to follow up with Cedar Pantry (→ Confirm; owner and reason come from the sponsor record)
+- What was actual cash collected from sponsors? *(refused: only reported signed value exists)*
 - What was the actual incremental attendance caused by Paid Social? *(refused: association only)*
-- What was actual cash collected from sponsors? *(refused: only reported value exists)*
 - How many female students attended? *(refused: no such field)*
 
 ## 17. Tools used, and what was reused, modified and verified
