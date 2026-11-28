@@ -93,6 +93,7 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
   }, [setDrawer]);
 
   const stop = useCallback((finished = false) => {
+    ourNav.current = null;
     if (finished) {
       lsSet(LS_SEEN, "done");
       setSeen("done");
@@ -124,13 +125,18 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
     if (!step) return;
     setDrawer(step.drawer === "open");
     if (pathname !== step.route) { ourNav.current = step.route; router.push(step.route); }
+    else ourNav.current = null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step?.id]);
 
   // The user navigated on their own (e.g. clicked a highlighted link): follow them if the tour covers that page.
   useEffect(() => {
-    if (!step) return;
-    if (ourNav.current) { if (ourNav.current === pathname) ourNav.current = null; return; }
+    if (!step) { ourNav.current = null; return; }
+    if (ourNav.current) {
+      if (ourNav.current === pathname) ourNav.current = null;
+      else if (pathname !== step.route) { ourNav.current = step.route; router.push(step.route); }
+      return;
+    }
     if (pathname === step.route) return;
     const j = steps.findIndex((s) => s.route === pathname && s.target);
     if (j >= 0) setIndex(j);
@@ -172,13 +178,20 @@ interface Box { top: number; left: number; width: number; height: number }
 const PAD = 8, GAP = 14, EDGE = 12;
 const sameBox = (a: Box | null, b: Box) => !!a && Math.abs(a.top - b.top) < 0.5 && Math.abs(a.left - b.left) < 0.5 && Math.abs(a.width - b.width) < 0.5 && Math.abs(a.height - b.height) < 0.5;
 
-function bringIntoView(el: HTMLElement, r: DOMRect) {
-  if (el.closest(".header, .side, .fab, .drawer")) return; // sticky or fixed: always visible
-  const head = (document.querySelector(".header") as HTMLElement | null)?.offsetHeight ?? 0;
+function bringIntoView(el: HTMLElement, r: DOMRect, instant = false) {
   const vh = window.innerHeight;
+  const anc = el.closest(".header, .side, .fab, .drawer") as HTMLElement | null;
+  if (anc) {
+    const pos = getComputedStyle(anc).position;
+    if (pos === "fixed") return;
+    if (pos === "sticky" && r.top >= 0 && r.bottom <= vh && (!anc.classList.contains("header") || r.top < vh * 0.4)) return;
+  }
+  const head = anc?.classList.contains("header") ? 0 : ((document.querySelector(".header") as HTMLElement | null)?.offsetHeight ?? 0);
   if (r.top >= head + PAD && r.bottom <= vh - PAD - 200) return; // visible with room for the card
   const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  window.scrollTo({ top: Math.max(0, window.scrollY + r.top - head - 16), behavior: reduce ? "auto" : "smooth" });
+  const offScreen = r.bottom <= 0 || r.top >= vh;
+  const top = Math.max(0, window.scrollY + r.top - head - 16);
+  window.scrollTo({ top, behavior: reduce || instant || offScreen ? "auto" : "smooth" });
 }
 
 function TourOverlay({ step, onRoute }: { step: TourStep; onRoute: boolean }) {
@@ -195,18 +208,25 @@ function TourOverlay({ step, onRoute }: { step: TourStep; onRoute: boolean }) {
     setBox(null);
     setStatus(step.target ? "searching" : "center");
     if (!step.target || !onRoute) return;
-    let raf = 0, live = true, scrolled = false;
+    let raf = 0, live = true, scrolls = 0, lastScrollAt = 0;
     const t0 = performance.now();
     const tick = () => {
       if (!live) return;
       const el = document.querySelector<HTMLElement>(`[data-tour="${step.target}"]`);
       const r = el?.getBoundingClientRect();
       if (el && r && r.width > 0 && r.height > 0) {
-        if (!scrolled) { scrolled = true; bringIntoView(el, r); }
-        const b = { top: r.top, left: r.left, width: r.width, height: r.height };
+        const now = performance.now();
+        const off = r.bottom <= 0 || r.top >= window.innerHeight;
+        if (scrolls === 0 || (off && scrolls < 3 && now - lastScrollAt > 180)) {
+          scrolls++;
+          lastScrollAt = now;
+          bringIntoView(el, r, scrolls > 1);
+        }
+        const nr = el.getBoundingClientRect();
+        const b = { top: nr.top, left: nr.left, width: nr.width, height: nr.height };
         setBox((prev) => (sameBox(prev, b) ? prev : b));
         setStatus("found");
-      } else if (performance.now() - t0 > 2500) {
+      } else if (performance.now() - t0 > 8000) {
         setBox(null);
         setStatus("center");
       }
@@ -321,10 +341,12 @@ export function TourButton() {
     return () => document.removeEventListener("mousedown", on);
   }, [menuOpen, setMenuOpen]);
   const [alignRight, setAlignRight] = useState(false);
+  const [alignUp, setAlignUp] = useState(false);
   useLayoutEffect(() => {
     if (!menuOpen || !wrap.current) return;
     const r = wrap.current.getBoundingClientRect();
     setAlignRight(r.left + 352 > window.innerWidth); // open toward the free side
+    setAlignUp(r.bottom + 460 > window.innerHeight && r.top > window.innerHeight - r.bottom);
   }, [menuOpen]);
   const pageSteps = stepsForRoute(pathname);
   const count = (id: string) => STEPS.filter((s) => s.chapter === id).length;
@@ -334,7 +356,7 @@ export function TourButton() {
         <Compass size={14} />Guided tour
       </button>
       {menuOpen && (
-        <div className={`tour-menu ${alignRight ? "right" : ""}`} role="menu">
+        <div className={`tour-menu ${alignRight ? "right" : ""} ${alignUp ? "up" : ""}`} role="menu">
           <div className="tour-menu-head">
             <b>Learn the Command Center</b>
             <span className="xs muted">{STEPS.length} steps · about 4 minutes · {finishedChapters.length}/{CHAPTERS.length} chapters done</span>

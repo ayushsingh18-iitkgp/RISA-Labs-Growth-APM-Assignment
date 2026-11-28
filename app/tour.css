@@ -28,13 +28,21 @@
 @media (max-width: 640px) { .tour-pop, .tour-pop.centered { width: auto; } .tour-keys { display: none; } }
 
 /* launcher */
+.header:has(.tour-menu) { z-index: 70; backdrop-filter: none; background: var(--bg); }
 .tour-launch { position: relative; }
 .tour-menu {
-  position: absolute; left: 0; top: calc(100% + 8px); width: 340px; max-width: calc(100vw - 24px); z-index: 60; background: var(--surface);
+  position: absolute; left: 0; top: calc(100% + 8px); width: 340px; max-width: calc(100vw - 24px); max-height: calc(100dvh - 24px); overflow-y: auto; z-index: 60; background: var(--surface);
   border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-lg); padding: 12px; display: flex; flex-direction: column; gap: 10px;
   animation: tour-pop .15s ease-out;
 }
 .tour-menu.right { left: auto; right: 0; }
+.tour-menu.up { top: auto; bottom: calc(100% + 8px); }
+@media (max-width: 760px) {
+  .tour-menu, .tour-menu.right, .tour-menu.up {
+    position: fixed; left: 12px; right: 12px; top: 50%; bottom: auto; transform: translateY(-50%);
+    width: auto; max-width: none; max-height: 82dvh; z-index: 95; animation: none;
+  }
+}
 .tour-menu-head { display: flex; flex-direction: column; gap: 2px; }
 .tour-menu-head b { color: var(--ink); font-size: 14px; }
 .tour-menu-main { display: flex; gap: 6px; flex-wrap: wrap; }
